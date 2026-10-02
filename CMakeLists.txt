@@ -15,3 +15,10 @@ find_package(Threads REQUIRED)
 # Add subdirectory to find there CMakeLists.txt
 add_subdirectory(src/server)
 add_subdirectory(src/client)
+add_subdirectory(src/engine)
+
+# Dependencies installed by conan (see conanfile.txt)
+find_package(asio REQUIRED)
+find_package(Threads REQUIRED)
+
+list(APPEND CMAKE_PREFIX_PATH "/usr/local")
