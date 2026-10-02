@@ -1,0 +1,24 @@
+set(TARGET_SERVER r-type_server)
+
+set(SRC_SERVER
+    ${PROJECT_SOURCE_DIR}/src/server/server.cpp
+)
+
+add_executable(${TARGET_SERVER} ${SRC_SERVER})
+
+# Binary at the root of the repository
+set_target_properties(${TARGET_SERVER}
+    PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "$<1:${PROJECT_SOURCE_DIR}>"
+)
+
+target_link_libraries(${TARGET_SERVER} PRIVATE
+    asio::asio
+    Threads::Threads
+)
+
+# Windows: needed by Asio
+if(WIN32)
+    target_compile_definitions(${TARGET_SERVER} PRIVATE _WIN32_WINNT=0x0A00)
+    target_link_libraries(${TARGET_SERVER} PRIVATE ws2_32 mswsock)
+endif()

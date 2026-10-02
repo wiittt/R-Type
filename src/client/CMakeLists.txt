@@ -1,0 +1,24 @@
+set(TARGET_CLIENT r-type_client)
+
+set(SRC_CLIENT
+    ${PROJECT_SOURCE_DIR}/src/client/client.cpp
+)
+
+add_executable(${TARGET_CLIENT} ${SRC_CLIENT})
+
+# Binary at the root of the repository
+set_target_properties(${TARGET_CLIENT}
+    PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "$<1:${PROJECT_SOURCE_DIR}>"
+)
+
+target_link_libraries(${TARGET_CLIENT} PRIVATE
+    asio::asio
+    Threads::Threads
+)
+
+# Windows: needed by Asio
+if(WIN32)
+    target_compile_definitions(${TARGET_CLIENT} PRIVATE _WIN32_WINNT=0x0A00)
+    target_link_libraries(${TARGET_CLIENT} PRIVATE ws2_32 mswsock)
+endif()
