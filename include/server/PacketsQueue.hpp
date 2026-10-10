@@ -12,9 +12,6 @@
 #include <deque>
 #include <optional>
 
-constexpr size_t QUEUE_SUCCESS = 0;
-constexpr size_t QUEUE_ERROR = 1;
-
 enum class QueueType {
     In,
     Out
