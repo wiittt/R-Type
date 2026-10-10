@@ -1,25 +1,9 @@
-set(TARGET_ENGINE r-type_engine)
+# Header-only ECS: no external dependency, used by the server AND the client.
+# Headers: ${PROJECT_SOURCE_DIR}/include/engine/ecs/
+# In code: #include "engine/ecs/registry.hpp"
+add_library(engine_ecs INTERFACE)
+add_library(smash::engine_ecs ALIAS engine_ecs)
 
-set(SRC_ENGINE
-    ${PROJECT_SOURCE_DIR}/src/engine/engine.cpp
-)
-
-add_executable(${TARGET_ENGINE} ${SRC_ENGINE})
-
-set_target_properties(${TARGET_ENGINE}
-    PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "$<1:${PROJECT_SOURCE_DIR}>"
-)
-
-list(APPEND CMAKE_PREFIX_PATH "/usr/local")
-find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System)
-
-target_link_libraries(${TARGET_ENGINE} PRIVATE
-    SFML::Graphics
-    SFML::Window
-    SFML::System
-)
-
-if(WIN32)
-    target_compile_definitions(${TARGET_ENGINE} PRIVATE _WIN32_WINNT=0x0A00)
-endif()
+target_include_directories(engine_ecs INTERFACE ${PROJECT_SOURCE_DIR}/include)
+target_compile_features(engine_ecs INTERFACE cxx_std_20)
+target_link_libraries(engine_ecs INTERFACE Threads::Threads)

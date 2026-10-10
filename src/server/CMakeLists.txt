@@ -12,7 +12,10 @@ set_target_properties(${TARGET_SERVER}
     RUNTIME_OUTPUT_DIRECTORY "$<1:${PROJECT_SOURCE_DIR}>"
 )
 
+target_include_directories(${TARGET_SERVER} PRIVATE ${PROJECT_SOURCE_DIR}/include)
+
 target_link_libraries(${TARGET_SERVER} PRIVATE
+    engine_ecs
     asio::asio
     Threads::Threads
 )
