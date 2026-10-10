@@ -21,8 +21,8 @@ jobs:
         sudo apt-get update -y
         sudo apt update && sudo apt install -y build-essential git cmake -y
         sudo apt install pipx -y
-        sudo pipx ensurepath -y
-        sudo pipx install conan -y
+        sudo pipx ensurepath
+        sudo pipx install conan
     - name: Test compilation
       run: |
         timeout 10s chmod +x ./build.sh
