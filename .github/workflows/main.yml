@@ -21,8 +21,10 @@ jobs:
         sudo apt-get update -y
         sudo apt update && sudo apt install -y build-essential git cmake -y
         sudo apt install pipx -y
-        sudo pipx ensurepath
-        sudo pipx install conan
+        pipx install conan
+        PIPX_BIN_DIR="$(pipx environment --value PIPX_BIN_DIR)"
+        echo "$PIPX_BIN_DIR" >> "$GITHUB_PATH"
+        "$PIPX_BIN_DIR/conan" --version
     - name: Test compilation
       run: |
         timeout 10s chmod +x ./build.sh
