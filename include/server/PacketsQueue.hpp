@@ -10,9 +10,10 @@
 
 #include <mutex>
 #include <deque>
+#include <optional>
 
-constexpr size_t SUCCESS = 0;
-constexpr size_t ERROR = 1;
+constexpr size_t QUEUE_SUCCESS = 0;
+constexpr size_t QUEUE_ERROR = 1;
 
 enum class QueueType {
     In,
@@ -24,16 +25,19 @@ class PacketsQueue {
     public:
         PacketsQueue() = default;
         ~PacketsQueue() = default;
-        size_t pushToInQueue(const Packet &);
-        size_t pushToOutQueue(const Packet &);
-        Packet popInQueue();
-        Packet popOutQueue();
+        void pushToInQueue(const Packet &);
+        void pushToOutQueue(const Packet &);
+        std::optional<Packet> popInQueue();
+        std::optional<Packet> popOutQueue();
+        std::deque<Packet> popAllInQueue();
+        std::deque<Packet> popAllOutQueue();
 
     private:
         std::deque<Packet> _inGoingQueue;
         std::deque<Packet> _outGoingQueue;
-        size_t pushQueue(QueueType, const Packet &);
-        Packet popQueue(QueueType);
+        void pushQueue(QueueType, const Packet &);
+        std::optional<Packet> popQueue(QueueType);
+        std::deque<Packet> popAllQueue(QueueType);
         std::mutex _inMtx;
         std::mutex _outMtx;
 };
