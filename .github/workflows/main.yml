@@ -2,9 +2,9 @@ name: Compilation check
 
 on:
   push:
-    branches: [ "dev", "main", "feature/git-cicd" ]
+    branches: [ "dev", "main" ]
   pull_request:
-    branches: [ "dev", "main", "feature/git-cicd" ]
+    branches: [ "dev", "main" ]
 
 env:
   EXECUTABLES: "r-type_server r-type_client"
