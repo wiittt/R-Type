@@ -1,0 +1,33 @@
+name: Compilation check
+
+on:
+  push:
+    branches: [ "dev", "main" ]
+  pull_request:
+    branches: [ "dev", "main" ]
+
+env:
+  EXECUTABLES: "r-type_server r-type_client"
+
+jobs:
+  build:
+    runs-on: self-hosted
+    container:
+      image: epitechcontent/epitest-docker:latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt update && sudo apt install -y build-essential git cmake
+    - name: Test compilation
+      run: |
+        timeout 10s chmod +x ./build.sh
+        timeout 2m ./build.sh
+    - name: Loop for executable
+      run: |
+        for exec in $EXECUTABLES; do
+          if [ ! -x "$exec" ]; then
+            exit 1
+          fi
+        done
