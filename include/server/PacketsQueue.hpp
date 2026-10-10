@@ -39,6 +39,6 @@ class PacketsQueue {
         std::mutex _outMtx;
 };
 
-#include "../../src/server/PacketsQueue.tpp"
+#include "../../src/server/PacketsQueue.cpp"
 
 #endif /* !PACKETSQUEUE_HPP_ */
