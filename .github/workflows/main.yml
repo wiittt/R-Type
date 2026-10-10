@@ -19,7 +19,8 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt update && sudo apt install -y build-essential git cmake conan
+        sudo apt update && sudo apt install -y build-essential git cmake
+        sudo pip install conan
     - name: Test compilation
       run: |
         timeout 10s chmod +x ./build.sh
