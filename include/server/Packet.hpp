@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <iostream>
 #include <cstring>
+#include <type_traits>
 
 namespace smashPacket {
 
@@ -47,19 +48,60 @@ enum class OpCode : uint8_t {
     SCORE_UPDATE = 0x34,
 };
 
-struct Packet {
-    int clientId;
-    std::vector<uint8_t> data;
+class Packet {
+    public:
+        Packet(int clientId = -1);
+        Packet(int clientId, const std::vector<uint8_t> &data);
+        ~Packet() = default;
+
+        // Encodage
+        template <typename T>
+        int encodeAndPushData(const T &value);
+        void encodeAndPushString(const std::string &str);
+
+        // décodage
+        template <typename T>
+        T decodeData();
+        std::string decodeStr();
+
+        int getClientId() const;
+        void setClientId(int clientId);
+        const std::vector<uint8_t> &getData() const;
+        size_t getOffset() const;
+        void resetOffset();
+        void clear();
+
+    private:
+        int _clientId;
+        std::vector<uint8_t> _data;
+        size_t _offset;
 };
 
 template <typename T>
-int encodeAndPushDataToVec(std::vector<uint8_t> &data, const T &value);
-void encodeStringToVec(std::vector<uint8_t> &data, const std::string &str);
+int Packet::encodeAndPushData(const T &value)
+{
+    static_assert(std::is_trivially_copyable_v<T>, "Data Packet Error: T must be trivially copyable"); // Vérifie que le type T peut être copié, effectué lors de la compil
+    const uint8_t *rawBytes = reinterpret_cast<const uint8_t *>(&value);
 
-template <typename T>
-T decodeDataFromVec(const std::vector<uint8_t> &data, size_t &offset);
-std::string decodeStrFromVec(const std::vector<uint8_t> &data, size_t &offset);
+    _data.insert(_data.end(), rawBytes, rawBytes + sizeof(T));
+    return PACKET_SUCCESS;
 }
 
+template <typename T>
+T Packet::decodeData()
+{
+    static_assert(std::is_trivially_copyable_v<T>, "T must be trivially copyable");
+    size_t typeSize = sizeof(T);
+
+    if (_offset + typeSize > _data.size())
+        throw std::runtime_error("Data Packet Error: offset superior to packet size."); // Check pour ne pas lire au-delà du packet
+    T value;
+
+    std::memcpy(&value, _data.data() + _offset, typeSize); // Memcpy va reconstruire la valeur brute en valeur du type T dans la mem locale
+    _offset += typeSize; // On update l'offset
+    return value;
+}
+
+}
 
 #endif /* !PACKET_HPP_ */
