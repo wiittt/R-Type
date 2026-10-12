@@ -1,3 +1,10 @@
+/*
+** EPITECH PROJECT, 2026
+** sparse_array
+** File description:
+** class template 
+*/
+
 #pragma once
 
 #include <memory>

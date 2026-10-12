@@ -1,3 +1,10 @@
+/*
+** EPITECH PROJECT, 2026
+** timer
+** File description:
+** an independant tick handler
+*/
+
 #pragma once
 
 #include <algorithm>

@@ -1,3 +1,10 @@
+/*
+** EPITECH PROJECT, 2026
+** zipper
+** File description:
+** automate the component recherche
+*/
+
 #pragma once
 
 #include <algorithm>

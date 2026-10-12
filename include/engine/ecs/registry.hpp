@@ -1,3 +1,10 @@
+/*
+** EPITECH PROJECT, 2026
+** registry
+** File description:
+** stock the components
+*/
+
 #pragma once
 
 #include <any>
