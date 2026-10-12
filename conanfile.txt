@@ -1,5 +1,6 @@
 [requires]
 asio/1.38.2
+sfml/3.0.2
 
 [generators]
 CMakeDeps

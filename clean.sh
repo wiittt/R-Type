@@ -1,6 +1,6 @@
 #!/bin/bash
 
 # Delete the executables and the build folder
-cmake --build build --target clean       # Do this command to clean the executables
-cmake -E rm -rf build                    # Do this command to clean the build folder
-rm CMakeUserPresets.json
+cmake --build build --target clean 2>/dev/null || true
+cmake -E rm -rf build
+cmake -E rm -f CMakeUserPresets.json

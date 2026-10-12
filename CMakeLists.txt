@@ -1,24 +1,18 @@
-# Specify the required version of cmake
 cmake_minimum_required(VERSION 3.17)
 
-# Set the project name and the language used
-project(R-Type LANGUAGES CXX)
+project(SuperSmashType LANGUAGES CXX)
 
-# Set the c++ version and set this version required
 set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Dependencies installed by conan (see conanfile.txt)
+# Dependencies installed by conan (see conanfile.txt).
 find_package(asio REQUIRED)
+find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System)
 find_package(Threads REQUIRED)
 
-# Add subdirectory to find there CMakeLists.txt
-add_subdirectory(src/server)
-add_subdirectory(src/client)
+# The engine first: server and client link against it
 add_subdirectory(src/engine)
-
-# Dependencies installed by conan (see conanfile.txt)
-find_package(asio REQUIRED)
-find_package(Threads REQUIRED)
-
-list(APPEND CMAKE_PREFIX_PATH "/usr/local")
+add_subdirectory(src/server)
+add_subdirectory(src/client)  # add Audio when you need sound

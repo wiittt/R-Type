@@ -12,9 +12,15 @@ set_target_properties(${TARGET_CLIENT}
     RUNTIME_OUTPUT_DIRECTORY "$<1:${PROJECT_SOURCE_DIR}>"
 )
 
+target_include_directories(${TARGET_CLIENT} PRIVATE ${PROJECT_SOURCE_DIR}/include)
+
 target_link_libraries(${TARGET_CLIENT} PRIVATE
+    engine_ecs
     asio::asio
     Threads::Threads
+    SFML::Graphics
+    SFML::Window
+    SFML::System
 )
 
 # Windows: needed by Asio
