@@ -6,55 +6,64 @@
 */
 
 #include <SFML/Graphics.hpp>
-#include <optional>
 
-namespace {
-// size of the window in pixels
-constexpr unsigned int WINDOW_WIDTH = 1280;
-constexpr unsigned int WINDOW_HEIGHT = 720;
+// size of the window
+const int WIDTH = 1280;
+const int HEIGHT = 720;
 
-// height of the ground band at the bottom
-constexpr float GROUND_HEIGHT = 80.f;
+// size of the ground and the player
+const float GROUND_HEIGHT = 80.f;
+const float PLAYER_WIDTH = 50.f;
+const float PLAYER_HEIGHT = 80.f;
 
-// size of the player rectangle
-constexpr float PLAYER_WIDTH = 50.f;
-constexpr float PLAYER_HEIGHT = 80.f;
-}
+// player speed in pixels per second
+const float SPEED = 400.f;
 
 int main()
 {
-    // create the window
-    sf::RenderWindow window(sf::VideoMode({WINDOW_WIDTH, WINDOW_HEIGHT}), "Super Smash Type Ultimate");
+    sf::RenderWindow window(sf::VideoMode({WIDTH, HEIGHT}), "Super Smash Type Ultimate");
     window.setFramerateLimit(60);
 
-    // grey ground as wide as the window
-    sf::RectangleShape ground({static_cast<float>(WINDOW_WIDTH), GROUND_HEIGHT});
-    ground.setPosition({0.f, WINDOW_HEIGHT - GROUND_HEIGHT});
+    // grey ground at the bottom
+    sf::RectangleShape ground({WIDTH, GROUND_HEIGHT});
+    ground.setPosition({0.f, HEIGHT - GROUND_HEIGHT});
     ground.setFillColor(sf::Color(90, 90, 90));
 
-    // red player in the middle standing on the ground
+    // red player in the middle on the ground
     sf::RectangleShape player({PLAYER_WIDTH, PLAYER_HEIGHT});
     player.setFillColor(sf::Color::Red);
-    player.setPosition({
-        (WINDOW_WIDTH - PLAYER_WIDTH) / 2.f,
-        WINDOW_HEIGHT - GROUND_HEIGHT - PLAYER_HEIGHT
-    });
+    player.setPosition({(WIDTH - PLAYER_WIDTH) / 2, HEIGHT - GROUND_HEIGHT - PLAYER_HEIGHT});
 
-    // the clock gives the time between two frames
+    // the clock gives the time of each frame
     sf::Clock clock;
 
-    // main loop runs once per frame
     while (window.isOpen()) {
         // time since the last frame in seconds
-        [[maybe_unused]] const float dt = clock.restart().asSeconds();
+        float dt = clock.restart().asSeconds();
 
         // close the window when asked
-        while (const std::optional event = window.pollEvent()) {
+        while (const auto event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>())
                 window.close();
         }
 
-        // clear then draw then show the frame
+        // move left or right with arrows or Q and D
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left)
+            || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Q))
+            player.move({-SPEED * dt, 0.f});
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)
+            || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D))
+            player.move({SPEED * dt, 0.f});
+
+        // do not leave the window
+        sf::Vector2f pos = player.getPosition();
+        if (pos.x < 0)
+            pos.x = 0;
+        if (pos.x > WIDTH - PLAYER_WIDTH)
+            pos.x = WIDTH - PLAYER_WIDTH;
+        player.setPosition(pos);
+
+        // draw everything
         window.clear(sf::Color(20, 20, 40));
         window.draw(ground);
         window.draw(player);
