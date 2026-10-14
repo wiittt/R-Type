@@ -30,7 +30,13 @@ struct NetworkStats {
 
 class NetworkServer {
     public:
-        
+        // Sous le MTU pour éviter la fragmentation IP
+        static constexpr std::size_t MAX_PACKET_SIZE = 1400;
+        static constexpr std::size_t MIN_PACKET_SIZE = 1; // à ajuster selon le header du protocole
+
+        // Limite le nombre d'endpoints distincts retenus (protection mémoire / flood)
+        static constexpr std::size_t MAX_CLIENTS = 64;
+
         NetworkServer(uint16_t port, PacketsQueue<smashPacket::Packet> &packetsQueue);
         ~NetworkServer();
 
@@ -44,12 +50,24 @@ class NetworkServer {
         NetworkStats getStats() const;
 
     private:
+        void startReceive();
+        void handleReceive(const asio::error_code &ec, std::size_t bytesRecvd);
         void runNetworkThread();
+        int getOrCreateClientId(const asio::ip::udp::endpoint &endpoint);
 
         asio::io_context _ioContext;
         asio::ip::udp::socket _socket;
         asio::ip::udp::endpoint _remoteEndpoint;
 
+        // +1 octet pour détecter les datagrammes trop gros
+        std::array<uint8_t, MAX_PACKET_SIZE + 1> _recvBuffer;
+
+        // Table endpoint <-> clientId. Accédée UNIQUEMENT par le thread réseau
+        std::map<asio::ip::udp::endpoint, int> _endpointToId;
+        std::unordered_map<int, asio::ip::udp::endpoint> _idToEndpoint;
+        int _nextClientId = 0;
+
+        // Packet.hpp
         PacketsQueue<smashPacket::Packet> &_packetsQueue;
         std::thread _networkThread;
         std::atomic<bool> _running{false};

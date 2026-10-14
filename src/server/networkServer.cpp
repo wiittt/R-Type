@@ -29,7 +29,7 @@ void NetworkServer::start()
     if (_running.exchange(true))
         return;
     _ioContext.restart();
-    //startReceive();
+    startReceive();
     _networkThread = std::thread([this]() { runNetworkThread(); });
 }
 
@@ -55,6 +55,73 @@ void NetworkServer::runNetworkThread()
             std::cerr << "[NetworkServer] Unknown exception in network thread" << std::endl;
         }
     }
+}
+
+// Réception
+
+void NetworkServer::startReceive()
+{
+    _socket.async_receive_from(
+        asio::buffer(_recvBuffer), _remoteEndpoint,
+        [this](const asio::error_code &ec, std::size_t bytesRecvd) {
+            handleReceive(ec, bytesRecvd);
+        });
+}
+
+void NetworkServer::handleReceive(const asio::error_code &ec, std::size_t bytesRecvd)
+{
+    if (ec == asio::error::operation_aborted)
+        return;
+
+    if (ec) {
+        // Windows : connection reset (ICMP port unreachable) et message_size sont bénins.
+        bool benign = (ec == asio::error::connection_reset || ec == asio::error::message_size);
+
+        if (!benign) {
+            std::cerr << "[NetworkServer] Receive error: " << ec.message() << std::endl;
+            return;
+        }
+        _packetsDropped++;
+    } else if (bytesRecvd < MIN_PACKET_SIZE || bytesRecvd > MAX_PACKET_SIZE)
+        _packetsDropped++;
+    else {
+        try {
+            int clientId = getOrCreateClientId(_remoteEndpoint);
+
+            if (clientId < 0) {
+                _packetsDropped++;
+            } else {
+                std::vector<uint8_t> data(_recvBuffer.begin(), _recvBuffer.begin() + bytesRecvd);
+
+                _packetsQueue.pushToInQueue(smashPacket::Packet(clientId, data));
+                _packetsIn++;
+                _bytesIn += bytesRecvd;
+            }
+        } catch (const std::exception &e) {
+            std::cerr << "[NetworkServer] Failed to queue packet: " << e.what() << std::endl;
+            _packetsDropped++;
+        }
+    }
+    if (_running)
+        startReceive();
+}
+
+// Gestion des clients (thread réseau uniquement)
+
+int NetworkServer::getOrCreateClientId(const asio::ip::udp::endpoint &endpoint)
+{
+    auto it = _endpointToId.find(endpoint);
+
+    if (it != _endpointToId.end())
+        return it->second;
+    if (_endpointToId.size() >= MAX_CLIENTS)
+        return -1;
+
+    int clientId = _nextClientId++;
+
+    _endpointToId.emplace(endpoint, clientId);
+    _idToEndpoint.emplace(clientId, endpoint);
+    return clientId;
 }
 
 // Stats
