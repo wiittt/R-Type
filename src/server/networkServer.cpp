@@ -124,6 +124,18 @@ int NetworkServer::getOrCreateClientId(const asio::ip::udp::endpoint &endpoint)
     return clientId;
 }
 
+void NetworkServer::removeClient(int clientId)
+{
+    asio::post(_ioContext, [this, clientId]() {
+        auto it = _idToEndpoint.find(clientId);
+
+        if (it == _idToEndpoint.end())
+            return;
+        _endpointToId.erase(it->second);
+        _idToEndpoint.erase(it);
+    });
+}
+
 // Stats
 
 NetworkStats NetworkServer::getStats() const

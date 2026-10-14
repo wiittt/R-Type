@@ -54,6 +54,9 @@ class NetworkServer {
         void handleReceive(const asio::error_code &ec, std::size_t bytesRecvd);
         void runNetworkThread();
         int getOrCreateClientId(const asio::ip::udp::endpoint &endpoint);
+        // À appeler depuis le thread de jeu quand un client se déconnecte / timeout
+        // Libère son clientId.
+        void removeClient(int clientId);
 
         asio::io_context _ioContext;
         asio::ip::udp::socket _socket;
