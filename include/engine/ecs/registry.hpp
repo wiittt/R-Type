@@ -115,12 +115,14 @@ class registry {
                 system(*this);
         }
 
-        void run_render_systems() {
+        void run_render_systems(float alpha) {
+            _alpha = alpha;
             for (auto &system : _render_systems)
                 system(*this);
         }
 
         float dt() const { return _dt; }
+        float alpha() const { return _alpha; }
 
     private:
         template <class... Components, typename Function>
@@ -156,4 +158,5 @@ class registry {
         std::vector<std::function<void(registry &)>> _systems;
         std::vector<std::function<void(registry &)>> _render_systems;
         float _dt = 0.f;
+        float _alpha = 0.f;
 };
