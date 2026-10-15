@@ -136,6 +136,47 @@ void NetworkServer::removeClient(int clientId)
     });
 }
 
+// Envoi (appelé depuis le thread de jeu)
+
+void NetworkServer::sendPendingPackets()
+{
+    if (!_running)
+        return;
+
+    std::deque<smashPacket::Packet> outgoing = _packetsQueue.popAllOutQueue();
+
+    for (const auto &packet : outgoing) {
+        const std::vector<uint8_t> &bytes = packet.getData();
+
+        if (bytes.empty() || bytes.size() > MAX_PACKET_SIZE) {
+            _packetsDropped++;
+            continue;
+        }
+
+        // Les données doivent survivre jusqu'à la fin de l'envoi asynchrone.
+        auto data = std::make_shared<std::vector<uint8_t>>(bytes);
+        int clientId = packet.getClientId();
+
+        asio::post(_ioContext, [this, data, clientId]() {
+            auto it = _idToEndpoint.find(clientId);
+
+            if (it == _idToEndpoint.end()) {
+                _packetsDropped++;
+                return;
+            }
+            _socket.async_send_to(asio::buffer(*data), it->second, [this, data](const asio::error_code &ec, std::size_t bytesSent) {
+                    if (ec) {
+                        std::cerr << "[NetworkServer] Send error: " << ec.message() << std::endl;
+                        _packetsDropped++;
+                        return;
+                    }
+                    _packetsOut++;
+                    _bytesOut += bytesSent;
+                });
+        });
+    }
+}
+
 // Stats
 
 NetworkStats NetworkServer::getStats() const
