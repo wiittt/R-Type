@@ -37,10 +37,10 @@ void NetworkServer::stop()
 {
     if (!_running.exchange(false))
         return;
-    _socket.cancel();
     _ioContext.stop();
     if (_networkThread.joinable())
         _networkThread.join();
+    _socket.cancel();
 }
 
 void NetworkServer::runNetworkThread()
