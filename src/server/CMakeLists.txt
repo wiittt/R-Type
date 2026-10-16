@@ -1,7 +1,7 @@
 set(TARGET_SERVER r-type_server)
 
 set(SRC_SERVER
-    ${PROJECT_SOURCE_DIR}/src/server/server.cpp
+    ${PROJECT_SOURCE_DIR}/src/server/*.cpp
 )
 
 add_executable(${TARGET_SERVER} ${SRC_SERVER})
