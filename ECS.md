@@ -105,7 +105,12 @@ for (auto &&[id, p, v] : indexed_zipper(positions, velocities)) { /* id = entity
 1. Register every component type before using it.
 2. Systems run in registration order: register input, then physics, then gameplay.
 3. The registry is **not thread-safe**. One thread (the game loop) owns it; other threads send it messages through a thread-safe queue.
-4. Do not add components or spawn entities **inside a zipper loop**: this can reallocate the array being iterated. Collect what to create in a local list, apply it after the loop.
+4. Use the _later functions inside of a zipper_loop to avoid unexpected behavior.
+
+    ```cpp
+    void add_component_later(entity_t const &to, Component &&c) //add a component in queue
+    ```
+
 5. IDs are reused after `kill_entity`. Never keep an `entity_t` after killing it.
 6. `emplace_component` calls a constructor. Plain aggregates need C++20, otherwise use `add_component(e, T{...})`.
 7. Components stay free of SFML types. Only the render and input modules include SFML.
