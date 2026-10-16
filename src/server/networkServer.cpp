@@ -5,7 +5,7 @@
 ** NetworkServer
 */
 
-#include "NetworkServer.hpp"
+#include "server/NetworkServer.hpp"
 #include <deque>
 #include <iostream>
 #include <memory>
@@ -80,9 +80,8 @@ void NetworkServer::handleReceive(const asio::error_code &ec, std::size_t bytesR
 
         if (!benign) {
             std::cerr << "[NetworkServer] Receive error: " << ec.message() << std::endl;
-            if (ec == asio::error::operation_aborted)
-                return;
-            startReceive();
+            if (_running)
+                startReceive();
             return;
         }
         _packetsDropped++;
