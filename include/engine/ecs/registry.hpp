@@ -32,6 +32,11 @@ class entity_t {
 
 class registry {
     public:
+        bool is_alive(entity_t const &e) const {
+            std::size_t id = e;
+            return id < _alive.size() && _alive[id];
+        }
+
         entity_t spawn_entity() {
             std::size_t id;
 
@@ -61,6 +66,7 @@ class registry {
         template <typename Component>
         auto &add_component(entity_t const &to, Component &&c) {
             using T = std::decay_t<Component>;
+
             return get_components<T>().insert_at(to, std::forward<Component>(c));
         }
 
@@ -99,6 +105,35 @@ class registry {
             return std::any_cast<sparse_array<Component> const &>(find_array<Component>());
         }
 
+        template <typename Component>
+        void add_component_later(entity_t const &to, Component &&c) {
+            using T = std::decay_t<Component>;
+
+            _command_list.push_back(
+                [to, value = T(std::forward<Component>(c))](registry &r) mutable {
+                    if (!r.is_alive(to))
+                        return;
+                    r.add_component(to, std::move(value));
+                });
+        }
+
+        template <typename Component>
+        void remove_component_later(entity_t const &from) {
+            _command_list.push_back(
+                [from](registry& r) {
+                    if (!r.is_alive(from))
+                        return;
+                    r.remove_component<Component>(from);
+                });
+        }
+
+        void kill_entity_later(entity_t const &e) {
+            _command_list.push_back(
+                [e](registry& r) {
+                    r.kill_entity(e);
+                });
+        }
+
         template <class... Components, typename Function>
         void add_system(Function &&func) {
             _systems.push_back(make_system<Components...>(std::forward<Function>(func)));
@@ -109,16 +144,31 @@ class registry {
             _render_systems.push_back(make_system<Components...>(std::forward<Function>(func)));
         }
 
+        void apply_commands() {
+            auto tmp = std::move(_command_list);
+
+            _command_list.clear();
+            for (auto &it : tmp) {
+                it(*this);
+            }
+        }
+
         void run_systems(float dt) {
             _dt = dt;
-            for (auto &system : _systems)
-                system(*this);
+
+            for (auto &it : _systems) {
+                it(*this);
+                apply_commands();
+            }
         }
 
         void run_render_systems(float alpha) {
             _alpha = alpha;
-            for (auto &system : _render_systems)
-                system(*this);
+
+            for (auto &it : _render_systems) {
+                it(*this);
+                apply_commands();
+            }
         }
 
         float dt() const { return _dt; }
@@ -157,6 +207,7 @@ class registry {
         std::vector<std::function<void(registry &, entity_t const &)>> _deleters;
         std::vector<std::function<void(registry &)>> _systems;
         std::vector<std::function<void(registry &)>> _render_systems;
+        std::vector<std::function<void(registry& r)>> _command_list;
         float _dt = 0.f;
         float _alpha = 0.f;
 };
