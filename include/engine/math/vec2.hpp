@@ -8,22 +8,21 @@
 #ifndef VEC2_HPP_
     #define VEC2_HPP_
 
-    #pragma once
-
     struct vec2 {
-        float x = 0.f;
-        float y = 0.f;
+        float x = 0.F;
+        float y = 0.F;
 
         constexpr vec2() = default;
-        constexpr vec2(float nx, float ny) : x(nx), y(ny) {}
+        // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+        constexpr vec2(float x_val, float y_val) : x(x_val), y(y_val) {}
 
-        constexpr vec2 operator+(vec2 o) const { return {x + o.x, y + o.y}; }
-        constexpr vec2 operator-(vec2 o) const { return {x - o.x, y - o.y}; }
-        constexpr vec2 operator*(float k) const { return {x * k, y * k}; }
-        constexpr vec2 &operator+=(vec2 o) { x += o.x; y += o.y; return *this; }
-        
-        constexpr bool operator==(vec2 o) const { return x == o.x && y == o.y; }
-        constexpr bool operator!=(vec2 o) const { return !(*this == o); }
+        constexpr auto operator+(vec2 rhs) const -> vec2 { return {x + rhs.x, y + rhs.y}; }
+        constexpr auto operator-(vec2 rhs) const -> vec2 { return {x - rhs.x, y - rhs.y}; }
+        constexpr auto operator*(float scalar) const -> vec2 { return {x * scalar, y * scalar}; }
+        constexpr auto operator+=(vec2 rhs) -> vec2 & { x += rhs.x; y += rhs.y; return *this; }
+
+        constexpr auto operator==(vec2 rhs) const -> bool { return x == rhs.x && y == rhs.y; }
+        constexpr auto operator!=(vec2 rhs) const -> bool { return !(*this == rhs); }
     };
 
 #endif /* !VEC2_HPP_ */
