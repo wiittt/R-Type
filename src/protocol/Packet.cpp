@@ -5,7 +5,7 @@
 ** Packets
 */
 
-#include "../../include/server/Packet.hpp"
+#include "protocol/Packet.hpp"
 
 // Constructor / destructor
 smashPacket::Packet::Packet(int clientId)

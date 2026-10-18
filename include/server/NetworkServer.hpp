@@ -16,7 +16,7 @@
 #include <thread>
 #include <unordered_map>
 #include <vector>
-#include "Packet.hpp"
+#include "protocol/Packet.hpp"
 #include "PacketsQueue.hpp"
 
 // Compteurs simples pour le profiling / Lagometer
@@ -32,7 +32,7 @@ class NetworkServer {
     public:
         // Sous le MTU pour éviter la fragmentation IP
         static constexpr std::size_t MAX_PACKET_SIZE = 1400;
-        static constexpr std::size_t MIN_PACKET_SIZE = 1; // à ajuster selon le header du protocole
+        static constexpr std::size_t MIN_PACKET_SIZE = 1;
 
         // Limite le nombre d'endpoints distincts retenus (protection mémoire / flood)
         static constexpr std::size_t MAX_CLIENTS = 64;
