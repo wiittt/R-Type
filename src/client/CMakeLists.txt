@@ -2,6 +2,8 @@ set(TARGET_CLIENT r-type_client)
 
 set(SRC_CLIENT
     ${PROJECT_SOURCE_DIR}/src/client/client.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/Hud.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/NetworkClient.cpp
 )
 
 add_executable(${TARGET_CLIENT} ${SRC_CLIENT})
@@ -15,6 +17,7 @@ set_target_properties(${TARGET_CLIENT}
 target_include_directories(${TARGET_CLIENT} PRIVATE ${PROJECT_SOURCE_DIR}/include)
 
 target_link_libraries(${TARGET_CLIENT} PRIVATE
+    smash_protocol
     engine_ecs
     smash_protocol
     asio::asio
