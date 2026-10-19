@@ -12,7 +12,8 @@ find_package(asio REQUIRED)
 find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System)
 find_package(Threads REQUIRED)
 
-# The engine first: server and client link against it
+# The engine and the protocol first: server and client link against them
 add_subdirectory(src/engine)
+add_subdirectory(src/protocol)
 add_subdirectory(src/server)
 add_subdirectory(src/client)  # add Audio when you need sound
