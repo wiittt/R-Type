@@ -143,3 +143,52 @@ void SmashServer::sendSnapshot()
     smashPacket::writeSnapshot(packet, snapshot);
     sendToAll(packet);
 }
+
+// Players
+
+std::optional<uint8_t> SmashServer::findFreeSlot() const
+{
+    for (uint8_t slot = 0; slot < MAX_PLAYERS; ++slot) {
+        bool used = std::ranges::any_of(_players,
+            [slot](const auto &entry) { return entry.second.slot == slot; });
+
+        if (!used) {
+            return slot;
+        }
+    }
+    return std::nullopt;
+}
+
+void SmashServer::removePlayer(int clientId, const char *reason)
+{
+    auto it = _players.find(clientId);
+
+    if (it == _players.end()) {
+        return;
+    }
+    uint8_t slot = it->second.slot;
+
+    _players.erase(it);
+    _network.removeClient(clientId);
+    std::cout << "Player " << slot + 1 << " " << reason << "\n";
+
+    smashPacket::Packet packet;
+    packet.encodeAndPushData(smashPacket::OpCode::PLAYER_LEFT);
+    packet.encodeAndPushData(slot);
+    sendToAll(packet);
+}
+
+void SmashServer::checkTimeouts()
+{
+    auto now = std::chrono::steady_clock::now();
+    std::vector<int> timedOut;
+
+    for (const auto &[clientId, player] : _players) {
+        if (now - player.lastSeen > TIMEOUT) {
+            timedOut.push_back(clientId);
+        }
+    }
+    for (int clientId : timedOut) {
+        removePlayer(clientId, "timed out");
+    }
+}
