@@ -6,7 +6,6 @@
 */
 
 #include "server/smash/SmashServer.hpp"
-#include <algorithm>
 #include <iostream>
 #include <vector>
 #include "engine/ecs/timer.hpp"
@@ -149,9 +148,12 @@ void SmashServer::sendSnapshot()
 std::optional<uint8_t> SmashServer::findFreeSlot() const
 {
     for (uint8_t slot = 0; slot < MAX_PLAYERS; ++slot) {
-        bool used = std::ranges::any_of(_players,
-            [slot](const auto &entry) { return entry.second.slot == slot; });
-
+        bool used = false;
+        for (const auto &[clientId, player] : _players) {
+            if (player.slot == slot) {
+                used = true;
+            }
+        }
         if (!used) {
             return slot;
         }
