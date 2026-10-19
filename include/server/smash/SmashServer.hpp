@@ -48,6 +48,12 @@ class SmashServer {
         void send(int clientId, smashPacket::OpCode opcode, uint8_t data);
         void sendToAll(smashPacket::Packet packet);
         void sendSnapshot();
+
+        // Players
+        std::optional<uint8_t> findFreeSlot() const;
+        void removePlayer(int clientId, const char *reason);
+        void checkTimeouts();
+
 };
 
 #endif /* !SMASHSERVER_HPP_ */
