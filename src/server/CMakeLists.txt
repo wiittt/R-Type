@@ -18,6 +18,7 @@ set_target_properties(${TARGET_SERVER}
 target_include_directories(${TARGET_SERVER} PRIVATE ${PROJECT_SOURCE_DIR}/include)
 
 target_link_libraries(${TARGET_SERVER} PRIVATE
+    smash_protocol
     engine_ecs
     asio::asio
     Threads::Threads
