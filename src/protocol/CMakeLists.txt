@@ -1,5 +1,3 @@
-# Protocol shared by the server AND the client. Spec: docs/Protocol.md
-# In code: #include "protocol/Protocol.hpp"
 add_library(smash_protocol STATIC
     ${PROJECT_SOURCE_DIR}/src/protocol/Packet.cpp
     ${PROJECT_SOURCE_DIR}/src/protocol/Protocol.cpp

@@ -3,8 +3,7 @@ set(TARGET_SERVER r-type_server)
 set(SRC_SERVER
     ${PROJECT_SOURCE_DIR}/src/server/server.cpp
     ${PROJECT_SOURCE_DIR}/src/server/networkServer.cpp
-    ${PROJECT_SOURCE_DIR}/src/protocol/Packet.cpp
-    ${PROJECT_SOURCE_DIR}/src/protocol/Protocol.cpp
+    ${PROJECT_SOURCE_DIR}/src/server/smash/SmashServer.cpp
 )
 
 add_executable(${TARGET_SERVER} ${SRC_SERVER})
@@ -18,6 +17,7 @@ set_target_properties(${TARGET_SERVER}
 target_include_directories(${TARGET_SERVER} PRIVATE ${PROJECT_SOURCE_DIR}/include)
 
 target_link_libraries(${TARGET_SERVER} PRIVATE
+    smash_protocol
     engine_ecs
     asio::asio
     Threads::Threads
