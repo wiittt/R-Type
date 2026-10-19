@@ -42,6 +42,12 @@ class SmashServer {
         void handlePackets();
         void handlePacket(smashPacket::Packet &packet);
         void onConnect(int clientId);
+
+        // Sent packets
+        void send(int clientId, smashPacket::OpCode opcode);
+        void send(int clientId, smashPacket::OpCode opcode, uint8_t data);
+        void sendToAll(smashPacket::Packet packet);
+        void sendSnapshot();
 };
 
 #endif /* !SMASHSERVER_HPP_ */
