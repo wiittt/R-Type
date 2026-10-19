@@ -39,3 +39,65 @@ void SmashServer::stop()
 {
     _running = false;
 }
+
+// Received packets
+
+void SmashServer::handlePackets()
+{
+    for (smashPacket::Packet &packet : _packetsQueue.popAllInQueue()) {
+        try {
+            handlePacket(packet);
+        } catch (const std::exception &) { // NOLINT(bugprone-empty-catch): packet too short, dropped on purpose
+        }
+    }
+}
+
+void SmashServer::handlePacket(smashPacket::Packet &packet)
+{
+    int clientId = packet.getClientId();
+    auto opcode = packet.decodeData<smashPacket::OpCode>();
+
+    if (opcode == smashPacket::OpCode::CONNECT_REQUEST) {
+        onConnect(clientId);
+        return;
+    }
+    auto it = _players.find(clientId);
+    if (it == _players.end())
+        return; // not a player
+    it->second.lastSeen = std::chrono::steady_clock::now();
+    switch (opcode) {
+        case smashPacket::OpCode::DISCONNECT:
+            removePlayer(clientId, "left");
+            break;
+        case smashPacket::OpCode::PLAYER_READY:
+            it->second.ready = true;
+            break;
+        case smashPacket::OpCode::PLAYER_INPUT:
+            it->second.buttons = packet.decodeData<uint8_t>();
+            break;
+        default:
+            break;
+    }
+}
+
+void SmashServer::onConnect(int clientId)
+{
+    auto it = _players.find(clientId);
+
+    // Already connected: our CONNECT_ACCEPT was lost, send it again
+    if (it != _players.end()) {
+        it->second.lastSeen = std::chrono::steady_clock::now();
+        send(clientId, smashPacket::OpCode::CONNECT_ACCEPT, it->second.slot);
+        return;
+    }
+    std::optional<uint8_t> slot = findFreeSlot();
+    if (!slot || _phase != smashPacket::MatchPhase::WAITING) {
+        send(clientId, smashPacket::OpCode::CONNECT_REJECT);
+        _network.sendPendingPackets(); // before forgetting the client, or the reject is never sent
+        _network.removeClient(clientId);
+        return;
+    }
+    _players.emplace(clientId, Player{.slot = *slot});
+    send(clientId, smashPacket::OpCode::CONNECT_ACCEPT, *slot);
+    std::cout << "Player " << *slot + 1 << " joined\n";
+}
