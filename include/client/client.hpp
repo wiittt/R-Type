@@ -7,7 +7,6 @@
 
 #pragma once
 
-#include <string>
 #include "protocol/Protocol.hpp"
 
 namespace Button = smashPacket::Button;
@@ -19,15 +18,16 @@ using smashPacket::Packet;
 using smashPacket::PlayerInfo;
 using smashPacket::Snapshot;
 
-// size of the window
-inline constexpr int WIDTH = 1280;
-inline constexpr int HEIGHT = 720;
-
-// server used when no address is given
-inline const std::string DEFAULT_HOST = "127.0.0.1";
+inline constexpr unsigned int WIDTH = 1280;
+inline constexpr unsigned int HEIGHT = 720;
+inline constexpr const char *DEFAULT_HOST = "127.0.0.1";
 inline constexpr unsigned short DEFAULT_PORT = 4242;
 
-// time between two CONNECT_REQUEST while waiting for an answer
+// time between two CONNECT_REQUEST while the server does not answer in seconds
 inline constexpr float CONNECT_RETRY_DELAY = 0.5f;
 
-enum class ConnectionState { CONNECTING, CONNECTED, REJECTED };
+enum class ConnectionState {
+    CONNECTING,
+    CONNECTED,
+    REJECTED
+};
