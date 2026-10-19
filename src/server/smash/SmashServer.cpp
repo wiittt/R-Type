@@ -9,11 +9,17 @@
 #include <deque>
 #include <iostream>
 #include <vector>
+#include "components/components.hpp"
+#include "engine/ecs/systems.hpp"
 #include "engine/ecs/timer.hpp"
+#include "engine/ecs/zipper_iterator.hpp"
 
 SmashServer::SmashServer(PacketsQueue<smashPacket::Packet> &packetsQueue, NetworkServer &network)
     : _packetsQueue(packetsQueue), _network(network)
 {
+    register_components(_registry);
+    register_physics_systems(_registry);
+    spawnStage();
 }
 
 // Game loop
@@ -27,7 +33,11 @@ void SmashServer::run()
         checkTimeouts();
         int steps = timer.advance();
         if (steps > 0) {
-            // game logic
+            applyInputs();
+            for (int step = 0; step < steps; ++step) {
+                _registry.run_systems(static_cast<float>(timer.dt()));
+            }
+            respawnFallenPlayers();
             sendSnapshot();
         }
         _network.sendPendingPackets();
@@ -103,6 +113,7 @@ void SmashServer::onConnect(int clientId)
     Player player;
 
     player.slot = static_cast<uint8_t>(slot);
+    player.entity = spawnCharacter(player.slot);
     _players[clientId] = player;
     send(clientId, smashPacket::OpCode::CONNECT_ACCEPT, player.slot);
     std::cout << "Player " << slot + 1 << " joined\n";
@@ -135,17 +146,60 @@ void SmashServer::sendToAll(smashPacket::Packet packet)
     }
 }
 
+static smashPacket::EntityInfo makeEntityInfo(std::size_t id, smashPacket::EntityType type,
+    const component::position &pos, const component::collider &col)
+{
+    smashPacket::EntityInfo info;
+
+    info.id = static_cast<uint32_t>(id);
+    info.type = type;
+    info.x = pos.p.x + col.offset.x;
+    info.y = pos.p.y + col.offset.y;
+    info.width = static_cast<uint16_t>(col.size.x);
+    info.height = static_cast<uint16_t>(col.size.y);
+    return info;
+}
+
+static smashPacket::EntityState movementState(const component::velocity &vel, const component::grounded &ground)
+{
+    if (!ground.grounded)
+        return smashPacket::EntityState::JUMP;
+    if (vel.v.x != 0.F)
+        return smashPacket::EntityState::RUN;
+    return smashPacket::EntityState::IDLE;
+}
+
 void SmashServer::sendSnapshot()
 {
+    const registry &world = _registry;
+    const auto &positions = world.get_components<component::position>();
+    const auto &velocities = world.get_components<component::velocity>();
+    const auto &colliders = world.get_components<component::collider>();
+    const auto &grounds = world.get_components<component::grounded>();
+    const auto &lives = world.get_components<component::lives>();
+    const auto &damages = world.get_components<component::damage>();
+    const auto &solids = world.get_components<component::solid>();
     smashPacket::Snapshot snapshot;
 
     snapshot.phase = _phase;
     for (const auto &entry : _players) {
+        const Player &player = entry.second;
         smashPacket::PlayerInfo info;
 
-        info.slot = entry.second.slot;
+        info.slot = player.slot;
+        info.lives = static_cast<uint8_t>(lives[player.entity]->lives);
+        info.damage = static_cast<uint16_t>(damages[player.entity]->percentage);
         snapshot.players.push_back(info);
+
+        smashPacket::EntityInfo character = makeEntityInfo(player.entity, smashPacket::EntityType::PLAYER,
+            *positions[player.entity], *colliders[player.entity]);
+        character.slot = player.slot;
+        character.state = movementState(*velocities[player.entity], *grounds[player.entity]);
+        character.facingLeft = player.facingLeft ? 1 : 0;
+        snapshot.entities.push_back(character);
     }
+    for (auto &&[id, pos, col, solid] : indexed_zipper(positions, colliders, solids))
+        snapshot.entities.push_back(makeEntityInfo(id, smashPacket::EntityType::PLATFORM, pos, col));
 
     smashPacket::Packet packet;
     packet.encodeAndPushData(smashPacket::OpCode::SNAPSHOT);
@@ -180,6 +234,7 @@ void SmashServer::removePlayer(int clientId, const char *reason)
     }
     uint8_t slot = _players[clientId].slot;
 
+    _registry.kill_entity(registry::entity_from_index(_players[clientId].entity));
     _players.erase(clientId);
     _network.removeClient(clientId);
     std::cout << "Player " << slot + 1 << " " << reason << "\n";
@@ -201,5 +256,79 @@ void SmashServer::checkTimeouts()
     }
     for (int clientId : timedOut) {
         removePlayer(clientId, "timed out");
+    }
+}
+
+// World (ECS)
+
+void SmashServer::spawnStage()
+{
+    entity_t stage = _registry.spawn_entity();
+
+    _registry.add_component(stage, component::position{STAGE_POS});
+    _registry.add_component(stage, component::collider{STAGE_SIZE, vec2{}});
+    _registry.add_component(stage, component::solid{});
+}
+
+// The player's character, with everything the physics systems need to move it
+std::size_t SmashServer::spawnCharacter(uint8_t slot)
+{
+    entity_t character = _registry.spawn_entity();
+
+    _registry.add_component(character, component::position{spawnPoint(slot)});
+    _registry.add_component(character, component::velocity{});
+    _registry.add_component(character, component::collider{PLAYER_SIZE, vec2{}});
+    _registry.add_component(character, component::grounded{});
+    _registry.add_component(character, component::gravity_scale{});
+    _registry.add_component(character, component::input_actions{});
+    _registry.add_component(character, component::move_stats{});
+    _registry.add_component(character, component::state{});
+    _registry.add_component(character, component::lives{});
+    _registry.add_component(character, component::damage{});
+    return character;
+}
+
+// The stage is split in MAX_PLAYERS columns, one per slot
+vec2 SmashServer::spawnPoint(uint8_t slot)
+{
+    float column = STAGE_SIZE.x / MAX_PLAYERS;
+
+    return {STAGE_POS.x + (static_cast<float>(slot) + 0.5F) * column - PLAYER_SIZE.x / 2.F, SPAWN_Y};
+}
+
+// Gives the buttons of the last PLAYER_INPUT to input_system
+void SmashServer::applyInputs()
+{
+    auto &inputs = _registry.get_components<component::input_actions>();
+
+    for (auto &entry : _players) {
+        Player &player = entry.second;
+        component::input_actions &input = *inputs[player.entity];
+
+        input.left = (player.buttons & smashPacket::Button::LEFT) != 0;
+        input.right = (player.buttons & smashPacket::Button::RIGHT) != 0;
+        input.jump = (player.buttons & smashPacket::Button::JUMP) != 0;
+        input.attack = (player.buttons & smashPacket::Button::ATTACK) != 0;
+        input.special = (player.buttons & smashPacket::Button::SPECIAL) != 0;
+        input.shield = (player.buttons & smashPacket::Button::SHIELD) != 0;
+        if (input.left != input.right)
+            player.facingLeft = input.left;
+    }
+}
+
+// No KO yet: a player who falls off the stage is put back on it
+void SmashServer::respawnFallenPlayers()
+{
+    auto &positions = _registry.get_components<component::position>();
+    auto &velocities = _registry.get_components<component::velocity>();
+
+    for (const auto &entry : _players) {
+        const Player &player = entry.second;
+        component::position &pos = *positions[player.entity];
+
+        if (pos.p.y > FALL_LIMIT) {
+            pos.p = spawnPoint(player.slot);
+            velocities[player.entity]->v = vec2{};
+        }
     }
 }

@@ -4,6 +4,7 @@ set(SRC_SERVER
     ${PROJECT_SOURCE_DIR}/src/server/server.cpp
     ${PROJECT_SOURCE_DIR}/src/server/networkServer.cpp
     ${PROJECT_SOURCE_DIR}/src/server/smash/SmashServer.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/ecs/systems.cpp
 )
 
 add_executable(${TARGET_SERVER} ${SRC_SERVER})
