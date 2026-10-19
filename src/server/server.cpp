@@ -10,7 +10,6 @@
 #include <csignal>
 #include <functional>
 #include <iostream>
-#include <span>
 #include <string>
 #include <thread>
 #include "server/NetworkServer.hpp"
@@ -40,14 +39,15 @@ static void runGame(SmashServer &server)
 // Thread 3: SmashServer, game logic
 int main(int ac, char **av)
 {
-    std::span<char *> args(av, static_cast<std::size_t>(ac));
-
     try {
-        uint16_t port = args.size() > 1 ? static_cast<uint16_t>(std::stoi(args[1])) : DEFAULT_PORT;
+        uint16_t port = DEFAULT_PORT;
+
+        if (ac > 1) {
+            port = static_cast<uint16_t>(std::stoi(av[1]));
+        }
         PacketsQueue<smashPacket::Packet> packetsQueue;
         NetworkServer network(port, packetsQueue);
         SmashServer server(packetsQueue, network);
-
         std::signal(SIGINT, onSignal);
         std::signal(SIGTERM, onSignal);
 
@@ -64,7 +64,7 @@ int main(int ac, char **av)
         network.stop();
     } catch (const std::exception &e) {
         std::cerr << "Error: " << e.what() << "\n";
-        std::cerr << "Usage: " << args[0] << " [port]\n";
+        std::cerr << "Usage: " << av[0] << " [port]\n";
         return 84;
     }
     return 0;

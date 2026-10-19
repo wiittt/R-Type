@@ -6,6 +6,7 @@
 */
 
 #include "server/smash/SmashServer.hpp"
+#include <deque>
 #include <iostream>
 #include <vector>
 #include "engine/ecs/timer.hpp"
@@ -25,8 +26,8 @@ void SmashServer::run()
         handlePackets();
         checkTimeouts();
         int steps = timer.advance();
-        // The game logic will run here, `steps` times, with timer.dt() as delta time
         if (steps > 0) {
+            // game logic
             sendSnapshot();
         }
         _network.sendPendingPackets();
@@ -43,10 +44,12 @@ void SmashServer::stop()
 
 void SmashServer::handlePackets()
 {
-    for (smashPacket::Packet &packet : _packetsQueue.popAllInQueue()) {
+    std::deque<smashPacket::Packet> packets = _packetsQueue.popAllInQueue();
+
+    for (smashPacket::Packet &packet : packets) {
         try {
             handlePacket(packet);
-        } catch (const std::exception &) { // NOLINT(bugprone-empty-catch): packet too short, dropped on purpose
+        } catch (const std::exception &) {
         }
     }
 }
@@ -54,25 +57,27 @@ void SmashServer::handlePackets()
 void SmashServer::handlePacket(smashPacket::Packet &packet)
 {
     int clientId = packet.getClientId();
-    auto opcode = packet.decodeData<smashPacket::OpCode>();
+    smashPacket::OpCode opcode = packet.decodeData<smashPacket::OpCode>();
 
     if (opcode == smashPacket::OpCode::CONNECT_REQUEST) {
         onConnect(clientId);
         return;
     }
-    auto it = _players.find(clientId);
-    if (it == _players.end())
+    if (_players.count(clientId) == 0) {
         return; // not a player
-    it->second.lastSeen = std::chrono::steady_clock::now();
+    }
+    Player &player = _players[clientId];
+
+    player.lastSeen = std::chrono::steady_clock::now();
     switch (opcode) {
         case smashPacket::OpCode::DISCONNECT:
             removePlayer(clientId, "left");
             break;
         case smashPacket::OpCode::PLAYER_READY:
-            it->second.ready = true;
+            player.ready = true;
             break;
         case smashPacket::OpCode::PLAYER_INPUT:
-            it->second.buttons = packet.decodeData<uint8_t>();
+            player.buttons = packet.decodeData<uint8_t>();
             break;
         default:
             break;
@@ -81,24 +86,26 @@ void SmashServer::handlePacket(smashPacket::Packet &packet)
 
 void SmashServer::onConnect(int clientId)
 {
-    auto it = _players.find(clientId);
+    if (_players.count(clientId) != 0) {
+        Player &player = _players[clientId];
 
-    // Already connected: our CONNECT_ACCEPT was lost, send it again
-    if (it != _players.end()) {
-        it->second.lastSeen = std::chrono::steady_clock::now();
-        send(clientId, smashPacket::OpCode::CONNECT_ACCEPT, it->second.slot);
+        player.lastSeen = std::chrono::steady_clock::now();
+        send(clientId, smashPacket::OpCode::CONNECT_ACCEPT, player.slot);
         return;
     }
-    std::optional<uint8_t> slot = findFreeSlot();
-    if (!slot || _phase != smashPacket::MatchPhase::WAITING) {
+    int slot = findFreeSlot();
+    if (slot == -1 || _phase != smashPacket::MatchPhase::WAITING) {
         send(clientId, smashPacket::OpCode::CONNECT_REJECT);
-        _network.sendPendingPackets(); // before forgetting the client, or the reject is never sent
+        _network.sendPendingPackets();
         _network.removeClient(clientId);
         return;
     }
-    _players.emplace(clientId, Player{.slot = *slot});
-    send(clientId, smashPacket::OpCode::CONNECT_ACCEPT, *slot);
-    std::cout << "Player " << *slot + 1 << " joined\n";
+    Player player;
+
+    player.slot = static_cast<uint8_t>(slot);
+    _players[clientId] = player;
+    send(clientId, smashPacket::OpCode::CONNECT_ACCEPT, player.slot);
+    std::cout << "Player " << slot + 1 << " joined\n";
 }
 
 // Sent packets
@@ -122,8 +129,8 @@ void SmashServer::send(int clientId, smashPacket::OpCode opcode, uint8_t data)
 
 void SmashServer::sendToAll(smashPacket::Packet packet)
 {
-    for (const auto &[clientId, player] : _players) {
-        packet.setClientId(clientId);
+    for (const auto &entry : _players) {
+        packet.setClientId(entry.first);
         _packetsQueue.pushToOutQueue(packet);
     }
 }
@@ -133,8 +140,11 @@ void SmashServer::sendSnapshot()
     smashPacket::Snapshot snapshot;
 
     snapshot.phase = _phase;
-    for (const auto &[clientId, player] : _players) {
-        snapshot.players.push_back({.slot = player.slot});
+    for (const auto &entry : _players) {
+        smashPacket::PlayerInfo info;
+
+        info.slot = entry.second.slot;
+        snapshot.players.push_back(info);
     }
 
     smashPacket::Packet packet;
@@ -145,12 +155,14 @@ void SmashServer::sendSnapshot()
 
 // Players
 
-std::optional<uint8_t> SmashServer::findFreeSlot() const
+// The first slot that no connected player uses or -1 if the server is full
+int SmashServer::findFreeSlot() const
 {
-    for (uint8_t slot = 0; slot < MAX_PLAYERS; ++slot) {
+    for (int slot = 0; slot < MAX_PLAYERS; ++slot) {
         bool used = false;
-        for (const auto &[clientId, player] : _players) {
-            if (player.slot == slot) {
+
+        for (const auto &entry : _players) {
+            if (entry.second.slot == slot) {
                 used = true;
             }
         }
@@ -158,19 +170,17 @@ std::optional<uint8_t> SmashServer::findFreeSlot() const
             return slot;
         }
     }
-    return std::nullopt;
+    return -1;
 }
 
 void SmashServer::removePlayer(int clientId, const char *reason)
 {
-    auto it = _players.find(clientId);
-
-    if (it == _players.end()) {
+    if (_players.count(clientId) == 0) {
         return;
     }
-    uint8_t slot = it->second.slot;
+    uint8_t slot = _players[clientId].slot;
 
-    _players.erase(it);
+    _players.erase(clientId);
     _network.removeClient(clientId);
     std::cout << "Player " << slot + 1 << " " << reason << "\n";
 
@@ -182,12 +192,11 @@ void SmashServer::removePlayer(int clientId, const char *reason)
 
 void SmashServer::checkTimeouts()
 {
-    auto now = std::chrono::steady_clock::now();
+    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
     std::vector<int> timedOut;
-
-    for (const auto &[clientId, player] : _players) {
-        if (now - player.lastSeen > TIMEOUT) {
-            timedOut.push_back(clientId);
+    for (const auto &entry : _players) {
+        if (now - entry.second.lastSeen > TIMEOUT) {
+            timedOut.push_back(entry.first);
         }
     }
     for (int clientId : timedOut) {
