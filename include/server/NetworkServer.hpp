@@ -36,7 +36,7 @@ class NetworkServer {
         static constexpr std::size_t MIN_PACKET_SIZE = 1;
 
         // Limite le nombre d'endpoints distincts retenus (protection mémoire / flood)
-        static constexpr std::size_t MAX_CLIENTS = 64;
+        static constexpr std::size_t MAX_CLIENTS = 4;
 
         // Table pleine : une adresse muette depuis ce délai est oubliée pour faire de la place.
         // Doit rester supérieur au timeout du jeu (SmashServer::TIMEOUT) pour ne jamais oublier un joueur.
