@@ -101,3 +101,45 @@ void SmashServer::onConnect(int clientId)
     send(clientId, smashPacket::OpCode::CONNECT_ACCEPT, *slot);
     std::cout << "Player " << *slot + 1 << " joined\n";
 }
+
+// Sent packets
+
+void SmashServer::send(int clientId, smashPacket::OpCode opcode)
+{
+    smashPacket::Packet packet(clientId);
+
+    packet.encodeAndPushData(opcode);
+    _packetsQueue.pushToOutQueue(packet);
+}
+
+void SmashServer::send(int clientId, smashPacket::OpCode opcode, uint8_t data)
+{
+    smashPacket::Packet packet(clientId);
+
+    packet.encodeAndPushData(opcode);
+    packet.encodeAndPushData(data);
+    _packetsQueue.pushToOutQueue(packet);
+}
+
+void SmashServer::sendToAll(smashPacket::Packet packet)
+{
+    for (const auto &[clientId, player] : _players) {
+        packet.setClientId(clientId);
+        _packetsQueue.pushToOutQueue(packet);
+    }
+}
+
+void SmashServer::sendSnapshot()
+{
+    smashPacket::Snapshot snapshot;
+
+    snapshot.phase = _phase;
+    for (const auto &[clientId, player] : _players) {
+        snapshot.players.push_back({.slot = player.slot});
+    }
+
+    smashPacket::Packet packet;
+    packet.encodeAndPushData(smashPacket::OpCode::SNAPSHOT);
+    smashPacket::writeSnapshot(packet, snapshot);
+    sendToAll(packet);
+}
