@@ -4,6 +4,7 @@ set(SRC_CLIENT
     ${PROJECT_SOURCE_DIR}/src/client/client.cpp
     ${PROJECT_SOURCE_DIR}/src/client/Hud.cpp
     ${PROJECT_SOURCE_DIR}/src/client/NetworkClient.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/SpriteRenderer.cpp
 )
 
 add_executable(${TARGET_CLIENT} ${SRC_CLIENT})
