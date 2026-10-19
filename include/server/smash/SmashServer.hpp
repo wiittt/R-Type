@@ -54,6 +54,13 @@ class SmashServer {
         void removePlayer(int clientId, const char *reason);
         void checkTimeouts();
 
+        // World (ECS)
+        void spawnStage();
+        std::size_t spawnCharacter(uint8_t slot);
+        static vec2 spawnPoint(uint8_t slot);
+        void applyInputs();
+        void respawnFallenPlayers();
+
         registry _registry; // only used by the game thread
 
         PacketsQueue<smashPacket::Packet> &_packetsQueue;
