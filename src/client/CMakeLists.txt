@@ -19,7 +19,6 @@ target_include_directories(${TARGET_CLIENT} PRIVATE ${PROJECT_SOURCE_DIR}/includ
 target_link_libraries(${TARGET_CLIENT} PRIVATE
     smash_protocol
     engine_ecs
-    smash_protocol
     asio::asio
     Threads::Threads
     SFML::Graphics
