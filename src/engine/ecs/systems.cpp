@@ -6,6 +6,8 @@
 */
 
 #include <algorithm>
+#include <cstddef>
+#include <optional>
 #include <utility>
 #include "engine/ecs/sparse_array.hpp"
 #include "components/components.hpp"
@@ -15,52 +17,85 @@
 #include "engine/physics/aabb.hpp"
 
 namespace {
-    // Rectangle monde du corps physique d'une entité.
-    aabb body_box(vec2 pos, component::collider const &c)
+    //? Rectangle monde du corps physique d'une entité.
+    auto body_box(vec2 pos, component::collider const &col) -> aabb
     {
-        return make_aabb(pos, c.offset, c.size);
+        return make_aabb(aabb_config{.pos=pos, .offset=col.offset, .size=col.size});
+    }
+
+    //? Repousse l'entité hors du mur sur l'axe X et annule sa vitesse X.
+    void push_out_x(component::position &pos, component::velocity &vel,
+        component::collider const &col, aabb const &wall)
+    {
+        if (vel.v.x > 0.F) {
+            pos.p.x = wall.left - (col.offset.x + col.size.x);
+        } else if (vel.v.x < 0.F) {
+            pos.p.x = wall.right - col.offset.x;
+        }
+        vel.v.x = 0.F;
+    }
+
+    //? Repousse l'entité hors du mur sur l'axe Y. Retourne true si elle atterrit dessus.
+    auto push_out_y(component::position &pos, component::velocity &vel,
+        component::collider const &col, aabb const &wall) -> bool
+    {
+        bool landed = false;
+
+        if (vel.v.y > 0.F) {
+            pos.p.y = wall.top - (col.offset.y + col.size.y);
+            landed = true;
+        } else if (vel.v.y < 0.F) {
+            pos.p.y = wall.bottom - col.offset.y;
+        }
+        vel.v.y = 0.F;
+        return landed;
     }
 }
 
-void input_system(registry &,
+void input_system(registry & /*reg*/,
     sparse_array<component::input_actions> const &inputs,
     sparse_array<component::move_stats> const &stats,
     sparse_array<component::state> const &states,
     sparse_array<component::grounded> const &grounds,
     sparse_array<component::velocity> &velocities)
 {
-    for (auto &&[in, st, s, g, vel] : zipper(inputs, stats, states, grounds, velocities)) {
-        if (s.state == component::player_state::HIT)
+    for (auto &&[input, speeds, status, ground, vel] : zipper(inputs, stats, states, grounds, velocities)) {
+        if (status.state == component::player_state::HIT) {
             continue;
-        vel.v.x = ((in.right ? 1.f : 0.f) - (in.left ? 1.f : 0.f)) * st.run_speed;
-        if (in.jump && g.grounded)
-            vel.v.y = -st.jump_speed;
+        }
+        auto const direction = static_cast<float>(input.right) - static_cast<float>(input.left);
+
+        vel.v.x = direction * speeds.run_speed;
+        if (input.jump && ground.grounded) {
+            vel.v.y = -speeds.jump_speed;
+        }
     }
 }
 
-void gravity_system(registry &r,
+void gravity_system(registry &reg,
     sparse_array<component::velocity> &velocities,
     sparse_array<component::gravity_scale> const &scales)
 {
-    for (auto &&[vel, gs] : zipper(velocities, scales)) {
-        vel.v.y += component::GRAVITY * gs.scale * r.dt();
+    for (auto &&[vel, grav] : zipper(velocities, scales)) {
+        vel.v.y += component::GRAVITY * grav.scale * reg.dt();
         vel.v.y = std::min(vel.v.y, component::MAX_FALL_SPEED);
     }
 }
 
-void position_system(registry &r,
+void position_system(registry &reg,
     sparse_array<component::position> &positions,
     sparse_array<component::velocity> const &velocities,
     sparse_array<component::collider> const &colliders)
 {
-    for (auto &&[i, pos, vel] : indexed_zipper(positions, velocities)) {
-        if (i < colliders.size() && colliders[i])
+    for (auto &&[idx, pos, vel] : indexed_zipper(positions, velocities)) {
+        if (idx < colliders.size() && colliders[idx]) {
             continue;
-        pos.p += vel.v * r.dt();
+        }
+        pos.p += vel.v * reg.dt();
     }
 }
 
-void move_and_collide_system(registry &r,
+void move_and_collide_system(registry &reg,
     sparse_array<component::position> &positions,
     sparse_array<component::velocity> &velocities,
     sparse_array<component::collider> const &colliders,
@@ -70,99 +105,96 @@ void move_and_collide_system(registry &r,
     for (auto &&[pos, vel, col, ground] : zipper(positions, velocities, colliders, grounds)) {
         ground.grounded = false;
 
-        pos.p.x += vel.v.x * r.dt();
+        pos.p.x += vel.v.x * reg.dt();
         for (auto &&[wpos, wcol, wsolid] : zipper(std::as_const(positions), colliders, solids)) {
-            aabb me = body_box(pos.p, col); 
-            aabb wall = body_box(wpos.p, wcol);
+            auto const wall = body_box(wpos.p, wcol);
 
-            if (!overlaps(me, wall))
+            if (!overlaps(body_box(pos.p, col), wall)) {
                 continue;
-            if (vel.v.x > 0.f)
-                pos.p.x = wall.left - (col.offset.x + col.size.x);
-            else if (vel.v.x < 0.f)
-                pos.p.x = wall.right - col.offset.x;
-            vel.v.x = 0.f;
-        }
-
-        pos.p.y += vel.v.y * r.dt();
-        for (auto &&[wpos, wcol, wsolid] : zipper(std::as_const(positions), colliders, solids)) {
-            aabb me = body_box(pos.p, col);
-            aabb wall = body_box(wpos.p, wcol);
-
-            if (!overlaps(me, wall))
-                continue;
-            if (vel.v.y > 0.f) {
-                pos.p.y = wall.top - (col.offset.y + col.size.y);
-                ground.grounded = true;
-            } else if (vel.v.y < 0.f) {
-                pos.p.y = wall.bottom - col.offset.y;
             }
-            vel.v.y = 0.f;
+            push_out_x(pos, vel, col, wall);
+        }
+
+        pos.p.y += vel.v.y * reg.dt();
+        for (auto &&[wpos, wcol, wsolid] : zipper(std::as_const(positions), colliders, solids)) {
+            auto const wall = body_box(wpos.p, wcol);
+
+            if (!overlaps(body_box(pos.p, col), wall)) {
+                continue;
+            }
+            if (push_out_y(pos, vel, col, wall)) {
+                ground.grounded = true;
+            }
         }
     }
 }
 
-void lifetime_system(registry &r, sparse_array<component::lifetime> &lifetimes)
+void lifetime_system(registry &registry, sparse_array<component::lifetime> &lifetimes)
 {
-    for (auto &&[i, life] : indexed_zipper(lifetimes)) {
-        life.live_time -= r.dt();
-        if (life.live_time <= 0.f)
-            r.kill_entity_later(r.entity_from_index(i));
+    for (auto &&[idx, life] : indexed_zipper(lifetimes)) {
+        life.live_time -= registry.dt();
+        if (life.live_time <= 0.F) {
+            registry.kill_entity_later(registry::entity_from_index(idx));
+        }
     }
 }
 
-void hit_report_system(registry &,
+void hit_report_system(registry & /*reg*/,
     sparse_array<component::position> const &positions,
     sparse_array<component::hit_box> const &hit_boxes,
     sparse_array<component::collider> const &colliders,
     sparse_array<component::owner> const &owners,
     sparse_array<component::touches> &touches)
 {
-    for (auto &&[i, pos, hb, report] : indexed_zipper(positions, hit_boxes, touches)) {
-        aabb attack = make_aabb(pos.p, hb.offset, hb.size);
+    for (auto &&[idx, pos, hitbox, report] : indexed_zipper(positions, hit_boxes, touches)) {
+        auto const attack = make_aabb(aabb_config{pos.p, hitbox.offset, hitbox.size});
+        std::optional<std::size_t> owner_id;
 
+        if (idx < owners.size() && owners[idx]) {
+            owner_id = owners[idx]->id;
+        }
         report.victims.clear();
-        for (auto &&[j, vpos, vcol] : indexed_zipper(positions, colliders)) {
-            if (j == i)
+        for (auto &&[other_idx, vpos, vcol] : indexed_zipper(positions, colliders)) {
+            if (other_idx == idx || other_idx == owner_id) {
                 continue;
-            if (i < owners.size() && owners[i] && owners[i]->id == j)
-                continue;
-            if (overlaps(attack, body_box(vpos.p, vcol)))
-                report.victims.push_back(j);
+            }
+            if (overlaps(attack, body_box(vpos.p, vcol))) {
+                report.victims.push_back(other_idx);
+            }
         }
     }
 }
 
-void register_components(registry &r)
+void register_components(registry &reg)
 {
-    r.register_component<component::position>();
-    r.register_component<component::velocity>();
-    r.register_component<component::gravity_scale>();
-    r.register_component<component::grounded>();
-    r.register_component<component::collider>();
-    r.register_component<component::solid>();
-    r.register_component<component::one_way>();
-    r.register_component<component::hit_box>();
-    r.register_component<component::owner>();
-    r.register_component<component::touches>();
-    r.register_component<component::lifetime>();
-    r.register_component<component::state>();
-    r.register_component<component::lives>();
-    r.register_component<component::damage>();
-    r.register_component<component::arena_bounds>();
-    r.register_component<component::input_actions>();
-    r.register_component<component::move_stats>();
+    reg.register_component<component::position>();
+    reg.register_component<component::velocity>();
+    reg.register_component<component::gravity_scale>();
+    reg.register_component<component::grounded>();
+    reg.register_component<component::collider>();
+    reg.register_component<component::solid>();
+    reg.register_component<component::one_way>();
+    reg.register_component<component::hit_box>();
+    reg.register_component<component::owner>();
+    reg.register_component<component::touches>();
+    reg.register_component<component::lifetime>();
+    reg.register_component<component::state>();
+    reg.register_component<component::lives>();
+    reg.register_component<component::damage>();
+    reg.register_component<component::arena_bounds>();
+    reg.register_component<component::input_actions>();
+    reg.register_component<component::move_stats>();
 }
 
-void register_physics_systems(registry &r)
+void register_physics_systems(registry &reg)
 {
-    r.add_system<component::input_actions, component::move_stats, component::state,
+    reg.add_system<component::input_actions, component::move_stats, component::state,
         component::grounded, component::velocity>(input_system);
-    r.add_system<component::velocity, component::gravity_scale>(gravity_system);
-    r.add_system<component::position, component::velocity, component::collider,
+    reg.add_system<component::velocity, component::gravity_scale>(gravity_system);
+    reg.add_system<component::position, component::velocity, component::collider,
         component::grounded, component::solid>(move_and_collide_system);
-    r.add_system<component::position, component::velocity, component::collider>(position_system);
-    r.add_system<component::lifetime>(lifetime_system);
-    r.add_system<component::position, component::hit_box, component::collider,
+    reg.add_system<component::position, component::velocity, component::collider>(position_system);
+    reg.add_system<component::lifetime>(lifetime_system);
+    reg.add_system<component::position, component::hit_box, component::collider,
         component::owner, component::touches>(hit_report_system);
 }

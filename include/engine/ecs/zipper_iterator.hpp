@@ -38,39 +38,41 @@ class zipper_iterator {
 
         zipper_iterator() = default;
 
-        zipper_iterator(iterator_tuple const &it_tuple, std::size_t max, std::size_t idx = 0)
-            : _current(it_tuple), _max(max), _idx(idx) {
-            if (_idx < _max && !all_set(_seq))
+        zipper_iterator(iterator_tuple const &it_tuple, std::size_t max)  //! begin, idx = 0
+            : _current(it_tuple), _max(max) {
+            if (_max > 0 && !all_set(_seq)) {
                 incr_all(_seq);
+            }
         }
 
         zipper_iterator(zipper_iterator const &) = default;
-        zipper_iterator &operator=(zipper_iterator const &) = default;
+        auto operator=(zipper_iterator const &) -> zipper_iterator & = default;
 
-        zipper_iterator &operator++() {
+        auto operator++() -> zipper_iterator & {
             incr_all(_seq);
             return *this;
         }
 
-        zipper_iterator operator++(int) {
+        auto operator++(int) -> zipper_iterator {
             zipper_iterator tmp = *this;
             incr_all(_seq);
             return tmp;
         }
 
-        value_type operator*() const { return to_value(_seq); }
-        std::size_t index() const { return _idx; }
+        auto operator*() const -> value_type { return to_value(_seq); }
+        [[nodiscard]] auto index() const -> std::size_t { return _idx; }
 
-        friend bool operator==(zipper_iterator const &l, zipper_iterator const &r) {
-            return l._idx == r._idx;
+        friend auto operator==(zipper_iterator const &lhs, zipper_iterator const &rhs) -> bool {
+            return lhs._idx == rhs._idx;
         }
-        friend bool operator!=(zipper_iterator const &l, zipper_iterator const &r) {
-            return !(l == r);
+
+        friend auto operator!=(zipper_iterator const &lhs, zipper_iterator const &rhs) -> bool {
+            return !(lhs == rhs);
         }
 
     private:
         template <std::size_t... Is>
-        void incr_all(std::index_sequence<Is...>) {
+        void incr_all(std::index_sequence<Is...> sequence) {
             do {
                 (..., ++std::get<Is>(_current));
                 ++_idx;
@@ -78,12 +80,12 @@ class zipper_iterator {
         }
 
         template <std::size_t... Is>
-        bool all_set(std::index_sequence<Is...>) const {
+        auto all_set(std::index_sequence<Is...> sequence) const -> bool {
             return (... && std::get<Is>(_current)->has_value());
         }
 
         template <std::size_t... Is>
-        value_type to_value(std::index_sequence<Is...>) const {
+        auto to_value(std::index_sequence<Is...> sequence) const -> value_type {
             return std::tie(std::get<Is>(_current)->value()...);
         }
 
@@ -99,23 +101,23 @@ class zipper {
         using iterator = zipper_iterator<Containers...>;
         using iterator_tuple = typename iterator::iterator_tuple;
 
-        zipper(Containers &...cs)
-            : _begin(std::make_tuple(cs.begin()...)),
-              _end(_compute_end(cs...)),
-              _size(_compute_size(cs...))
+        zipper(Containers &...containers)
+            : _begin(std::make_tuple(containers.begin()...)),
+              _end(_compute_end(containers...)),
+              _size(_compute_size(containers...))
         {}
 
-        iterator begin() { return iterator(_begin, _size); }
-        iterator end() { return iterator(_end, _size, _size); }
+        auto begin() -> iterator { return iterator(_begin, _size); }
+        auto end() -> iterator { return iterator(_end, _size, _size); }
 
     private:
-        static std::size_t _compute_size(Containers &...cs) {
-            return std::min({static_cast<std::size_t>(cs.size())...});
+        static auto _compute_size(Containers &...containers) -> std::size_t {
+            return std::min({static_cast<std::size_t>(containers.size())...});
         }
 
-        static iterator_tuple _compute_end(Containers &...cs) {
-            std::size_t n = _compute_size(cs...);
-            return std::make_tuple((cs.begin() + n)...);
+        static auto _compute_end(Containers &...containers) -> iterator_tuple {
+            std::size_t size = _compute_size(containers...);
+            return std::make_tuple((containers.begin() + size)...);
         }
 
         iterator_tuple _begin;
@@ -137,20 +139,20 @@ class indexed_zipper_iterator {
         using iterator_category = std::input_iterator_tag;
 
         indexed_zipper_iterator() = default;
-        explicit indexed_zipper_iterator(base_t const &it) : _it(it) {}
+        explicit indexed_zipper_iterator(base_t const &iterator) : _it(iterator) {}
 
-        indexed_zipper_iterator &operator++() { ++_it; return *this; }
-        indexed_zipper_iterator operator++(int) { auto tmp = *this; ++_it; return tmp; }
+        auto operator++() -> indexed_zipper_iterator & { ++_it; return *this; }
+        auto operator++(int) -> indexed_zipper_iterator { auto tmp = *this; ++_it; return tmp; }
 
-        value_type operator*() const {
+        auto operator*() const -> value_type {
             return std::tuple_cat(std::make_tuple(_it.index()), *_it);
         }
 
-        friend bool operator==(indexed_zipper_iterator const &l, indexed_zipper_iterator const &r) {
-            return l._it == r._it;
+        friend auto operator==(indexed_zipper_iterator const &lhs, indexed_zipper_iterator const &registry) -> bool {
+            return lhs._it == registry._it;
         }
-        friend bool operator!=(indexed_zipper_iterator const &l, indexed_zipper_iterator const &r) {
-            return !(l == r);
+        friend auto operator!=(indexed_zipper_iterator const &lhs, indexed_zipper_iterator const &registry) -> bool {
+            return !(lhs == registry);
         }
 
     private:
@@ -161,9 +163,9 @@ template <class... Containers>
 class indexed_zipper {
     public:
         using iterator = indexed_zipper_iterator<Containers...>;
-        indexed_zipper(Containers &...cs) : _zip(cs...) {}
-        iterator begin() { return iterator(_zip.begin()); }
-        iterator end() { return iterator(_zip.end()); }
+        indexed_zipper(Containers &...containers) : _zip(containers...) {}
+        auto begin() -> iterator { return iterator(_zip.begin()); }
+        auto end() -> iterator { return iterator(_zip.end()); }
 
     private:
         zipper<Containers...> _zip;
