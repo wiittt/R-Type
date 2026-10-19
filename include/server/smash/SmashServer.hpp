@@ -36,6 +36,12 @@ class SmashServer {
         std::unordered_map<int, Player> _players; // key: clientId given by NetworkServer
         smashPacket::MatchPhase _phase = smashPacket::MatchPhase::WAITING;
         std::atomic<bool> _running{true}; // true from the start: a stop() before run() is not lost
+    
+    protected:
+        // Received packets
+        void handlePackets();
+        void handlePacket(smashPacket::Packet &packet);
+        void onConnect(int clientId);
 };
 
 #endif /* !SMASHSERVER_HPP_ */
