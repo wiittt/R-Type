@@ -45,6 +45,9 @@ class zipper_iterator {
             }
         }
 
+        zipper_iterator(iterator_tuple const &it_tuple, std::size_t max, std::size_t idx)  //! end, idx = max
+            : _current(it_tuple), _max(max), _idx(idx) {}
+
         zipper_iterator(zipper_iterator const &) = default;
         auto operator=(zipper_iterator const &) -> zipper_iterator & = default;
 

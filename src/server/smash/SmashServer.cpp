@@ -9,11 +9,17 @@
 #include <deque>
 #include <iostream>
 #include <vector>
+#include "components/components.hpp"
+#include "engine/ecs/systems.hpp"
 #include "engine/ecs/timer.hpp"
+#include "engine/ecs/zipper_iterator.hpp"
 
 SmashServer::SmashServer(PacketsQueue<smashPacket::Packet> &packetsQueue, NetworkServer &network)
     : _packetsQueue(packetsQueue), _network(network)
 {
+    register_components(_registry);
+    register_physics_systems(_registry);
+    spawnStage();
 }
 
 // Game loop
@@ -27,7 +33,11 @@ void SmashServer::run()
         checkTimeouts();
         int steps = timer.advance();
         if (steps > 0) {
-            // game logic
+            applyInputs();
+            for (int step = 0; step < steps; ++step) {
+                _registry.run_systems(static_cast<float>(timer.dt()));
+            }
+            respawnFallenPlayers();
             sendSnapshot();
         }
         _network.sendPendingPackets();
@@ -103,6 +113,7 @@ void SmashServer::onConnect(int clientId)
     Player player;
 
     player.slot = static_cast<uint8_t>(slot);
+    player.entity = spawnCharacter(player.slot);
     _players[clientId] = player;
     send(clientId, smashPacket::OpCode::CONNECT_ACCEPT, player.slot);
     std::cout << "Player " << slot + 1 << " joined\n";
@@ -135,17 +146,60 @@ void SmashServer::sendToAll(smashPacket::Packet packet)
     }
 }
 
+static smashPacket::EntityInfo makeEntityInfo(std::size_t id, smashPacket::EntityType type,
+    const component::position &pos, const component::collider &col)
+{
+    smashPacket::EntityInfo info;
+
+    info.id = static_cast<uint32_t>(id);
+    info.type = type;
+    info.x = pos.p.x + col.offset.x;
+    info.y = pos.p.y + col.offset.y;
+    info.width = static_cast<uint16_t>(col.size.x);
+    info.height = static_cast<uint16_t>(col.size.y);
+    return info;
+}
+
+static smashPacket::EntityState movementState(const component::velocity &vel, const component::grounded &ground)
+{
+    if (!ground.grounded)
+        return smashPacket::EntityState::JUMP;
+    if (vel.v.x != 0.F)
+        return smashPacket::EntityState::RUN;
+    return smashPacket::EntityState::IDLE;
+}
+
 void SmashServer::sendSnapshot()
 {
+    const registry &world = _registry;
+    const auto &positions = world.get_components<component::position>();
+    const auto &velocities = world.get_components<component::velocity>();
+    const auto &colliders = world.get_components<component::collider>();
+    const auto &grounds = world.get_components<component::grounded>();
+    const auto &lives = world.get_components<component::lives>();
+    const auto &damages = world.get_components<component::damage>();
+    const auto &solids = world.get_components<component::solid>();
     smashPacket::Snapshot snapshot;
 
     snapshot.phase = _phase;
     for (const auto &entry : _players) {
+        const Player &player = entry.second;
         smashPacket::PlayerInfo info;
 
-        info.slot = entry.second.slot;
+        info.slot = player.slot;
+        info.lives = static_cast<uint8_t>(lives[player.entity]->lives);
+        info.damage = static_cast<uint16_t>(damages[player.entity]->percentage);
         snapshot.players.push_back(info);
+
+        smashPacket::EntityInfo character = makeEntityInfo(player.entity, smashPacket::EntityType::PLAYER,
+            *positions[player.entity], *colliders[player.entity]);
+        character.slot = player.slot;
+        character.state = movementState(*velocities[player.entity], *grounds[player.entity]);
+        character.facingLeft = player.facingLeft ? 1 : 0;
+        snapshot.entities.push_back(character);
     }
+    for (auto &&[id, pos, col, solid] : indexed_zipper(positions, colliders, solids))
+        snapshot.entities.push_back(makeEntityInfo(id, smashPacket::EntityType::PLATFORM, pos, col));
 
     smashPacket::Packet packet;
     packet.encodeAndPushData(smashPacket::OpCode::SNAPSHOT);
@@ -180,6 +234,7 @@ void SmashServer::removePlayer(int clientId, const char *reason)
     }
     uint8_t slot = _players[clientId].slot;
 
+    _registry.kill_entity(registry::entity_from_index(_players[clientId].entity));
     _players.erase(clientId);
     _network.removeClient(clientId);
     std::cout << "Player " << slot + 1 << " " << reason << "\n";

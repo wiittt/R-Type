@@ -10,8 +10,11 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <unordered_map>
+#include "engine/ecs/registry.hpp"
+#include "engine/math/vec2.hpp"
 #include "protocol/Protocol.hpp"
 #include "server/NetworkServer.hpp"
 #include "server/PacketsQueue.hpp"
@@ -21,6 +24,13 @@ class SmashServer {
     public:
         static constexpr uint8_t MAX_PLAYERS = 4;
         static constexpr std::chrono::seconds TIMEOUT{3}; // no packet for that long: the client crashed
+
+        // Arena in px, the client window is 1280x720
+        static constexpr vec2 STAGE_POS{240.F, 560.F};
+        static constexpr vec2 STAGE_SIZE{800.F, 60.F};
+        static constexpr vec2 PLAYER_SIZE{50.F, 80.F};
+        static constexpr float SPAWN_Y = 300.F;
+        static constexpr float FALL_LIMIT = 1000.F; // below that the player goes back to its spawn point
 
         SmashServer(PacketsQueue<smashPacket::Packet> &packetsQueue, NetworkServer &network);
 
@@ -43,6 +53,8 @@ class SmashServer {
         int findFreeSlot() const; // -1: no free slot
         void removePlayer(int clientId, const char *reason);
         void checkTimeouts();
+
+        registry _registry; // only used by the game thread
 
         PacketsQueue<smashPacket::Packet> &_packetsQueue;
         NetworkServer &_network;
