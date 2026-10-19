@@ -3,6 +3,8 @@ set(TARGET_SERVER r-type_server)
 set(SRC_SERVER
     ${PROJECT_SOURCE_DIR}/src/server/server.cpp
     ${PROJECT_SOURCE_DIR}/src/server/networkServer.cpp
+    ${PROJECT_SOURCE_DIR}/src/protocol/Packet.cpp
+    ${PROJECT_SOURCE_DIR}/src/protocol/Protocol.cpp
 )
 
 add_executable(${TARGET_SERVER} ${SRC_SERVER})
