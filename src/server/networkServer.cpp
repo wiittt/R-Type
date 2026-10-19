@@ -113,18 +113,35 @@ void NetworkServer::handleReceive(const asio::error_code &ec, std::size_t bytesR
 
 int NetworkServer::getOrCreateClientId(const asio::ip::udp::endpoint &endpoint)
 {
+    auto now = std::chrono::steady_clock::now();
     auto it = _endpointToId.find(endpoint);
 
-    if (it != _endpointToId.end())
-        return it->second;
+    if (it != _endpointToId.end()) {
+        it->second.lastSeen = now;
+        return it->second.id;
+    }
+    if (_endpointToId.size() >= MAX_CLIENTS)
+        forgetIdleClients(now);
     if (_endpointToId.size() >= MAX_CLIENTS)
         return -1;
 
     int clientId = _nextClientId++;
 
-    _endpointToId.emplace(endpoint, clientId);
+    _endpointToId.emplace(endpoint, ClientEntry{clientId, now});
     _idToEndpoint.emplace(clientId, endpoint);
     return clientId;
+}
+
+// Clear les clients qui idle sur le serveur et encombre des slots
+void NetworkServer::forgetIdleClients(std::chrono::steady_clock::time_point now)
+{
+    for (auto it = _endpointToId.begin(); it != _endpointToId.end();) {
+        if (now - it->second.lastSeen > CLIENT_IDLE_TIMEOUT) {
+            _idToEndpoint.erase(it->second.id);
+            it = _endpointToId.erase(it);
+        } else
+            ++it;
+    }
 }
 
 void NetworkServer::removeClient(int clientId)
