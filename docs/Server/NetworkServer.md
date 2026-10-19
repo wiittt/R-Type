@@ -46,8 +46,8 @@ server.stop(); // also called by the destructor
 UDP has no connections, so the server recognises a client by its address (IP + port):
 
 - The first datagram from a new address gives it a new `clientId` (0, 1, 2…). IDs are never reused.
-- Up to `MAX_CLIENTS` (64) addresses are kept. Datagrams from a 65th address are dropped.
-- **Any** address that sends something gets an ID, even one the game never accepts. So the game must call `removeClient(id)` for every client it drops (DISCONNECT, timeout, CONNECT_REJECT), or the table fills up and new players are ignored.
+- Up to `MAX_CLIENTS` (64) addresses are kept. When the table is full, addresses silent for more than `CLIENT_IDLE_TIMEOUT` (10 s) are forgotten to make room; if none are, datagrams from the new address are dropped.
+- Any address that sends something gets an ID, even one the game never accepts. The game must still call `removeClient(id)` for every client it drops (DISCONNECT, timeout, CONNECT_REJECT) so its slot is freed at once. The game's own timeout must stay shorter than `CLIENT_IDLE_TIMEOUT`, or a player could be forgotten while still in the game.
 - To send a last message before removing a client, push it, call `sendPendingPackets()`, *then* `removeClient()`. Both run on the network thread in that order.
 
 The ID table is only used by the network thread. `sendPendingPackets()` and `removeClient()` do not touch it directly: they hand the work to the network thread with `asio::post`. That is why the table needs no mutex.
