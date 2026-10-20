@@ -160,12 +160,14 @@ static smashPacket::EntityInfo makeEntityInfo(std::size_t id, smashPacket::Entit
     return info;
 }
 
-static smashPacket::EntityState movementState(const component::velocity &vel, const component::grounded &ground)
+static smashPacket::EntityState movementState(const component::velocity &vel, const component::grounded &ground, uint8_t buttons)
 {
     if (!ground.grounded)
         return smashPacket::EntityState::JUMP;
     if (vel.v.x != 0.F)
         return smashPacket::EntityState::RUN;
+    if (buttons & smashPacket::Button::ATTACK)
+        return smashPacket::EntityState::ATTACK;
     return smashPacket::EntityState::IDLE;
 }
 
@@ -194,7 +196,7 @@ void SmashServer::sendSnapshot()
         smashPacket::EntityInfo character = makeEntityInfo(player.entity, smashPacket::EntityType::PLAYER,
             *positions[player.entity], *colliders[player.entity]);
         character.slot = player.slot;
-        character.state = movementState(*velocities[player.entity], *grounds[player.entity]);
+        character.state = movementState(*velocities[player.entity], *grounds[player.entity], player.buttons);
         character.facingLeft = player.facingLeft ? 1 : 0;
         snapshot.entities.push_back(character);
     }
