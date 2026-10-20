@@ -1,0 +1,87 @@
+/*
+** EPITECH PROJECT, 2026
+** G-ING-500-PAR-5-1-rtype-11
+** File description:
+** Protocol
+*/
+
+#ifndef PROTOCOL_HPP_
+#define PROTOCOL_HPP_
+
+#include <cstdint>
+#include <vector>
+#include "protocol/Packet.hpp"
+
+// docs/Protocol.md
+// Every packet is an OpCode (1 byte) followed by its data.
+namespace smashPacket {
+
+constexpr uint8_t MAX_ENTITIES = 64;
+constexpr uint8_t NO_SLOT = 0xFF;
+
+enum class OpCode : uint8_t {
+    // 0x00 to 0x0F : Connection
+    CONNECT_REQUEST = 0x01,
+    CONNECT_ACCEPT = 0x02,
+    DISCONNECT = 0x03,
+    CONNECT_REJECT = 0x04,
+    PLAYER_LEFT = 0x05,
+
+    // 0x10 to 0x1F : Lobby
+    PLAYER_READY = 0x10,
+
+    // 0x20 to 0x2F : Player inputs
+    PLAYER_INPUT = 0x20,
+
+    // 0x30 to 0x3F : World synchronization
+    SNAPSHOT = 0x30,
+};
+
+// PLAYER_INPUT: one bit per button held down
+namespace Button {
+    constexpr uint8_t LEFT = 1 << 0;
+    constexpr uint8_t RIGHT = 1 << 1;
+    constexpr uint8_t JUMP = 1 << 2;
+    constexpr uint8_t ATTACK = 1 << 3;
+    constexpr uint8_t SPECIAL = 1 << 4;
+    constexpr uint8_t SHIELD = 1 << 5;
+}
+
+enum class MatchPhase : uint8_t { WAITING, COUNTDOWN, FIGHTING, ROUND_OVER, MATCH_OVER };
+enum class EntityType : uint8_t { PLAYER, PLATFORM, PROJECTILE, ROCK };
+enum class EntityState : uint8_t { IDLE, RUN, JUMP, ATTACK, SPECIAL, HIT, SHIELD };
+
+struct PlayerInfo {
+    uint8_t slot = 0;
+    uint8_t lives = 0;
+    uint16_t damage = 0;    // %
+    uint8_t wins = 0;       // rounds won
+};
+
+struct EntityInfo {
+    uint32_t id = 0;
+    EntityType type = EntityType::PLAYER;
+    uint8_t slot = NO_SLOT; // player it is or belongs to
+    EntityState state = EntityState::IDLE;
+    uint8_t facingLeft = 0;
+    float x = 0.f;
+    float y = 0.f;
+    uint16_t width = 0;
+    uint16_t height = 0;
+};
+
+struct Snapshot {
+    MatchPhase phase = MatchPhase::WAITING;
+    uint8_t round = 0;
+    uint8_t winner = NO_SLOT;
+    std::vector<PlayerInfo> players;
+    std::vector<EntityInfo> entities;
+};
+
+// Data after the SNAPSHOT opcode. readSnapshot throws if the packet is too short.
+void writeSnapshot(Packet &packet, const Snapshot &snapshot);
+Snapshot readSnapshot(Packet &packet);
+
+}
+
+#endif /* !PROTOCOL_HPP_ */

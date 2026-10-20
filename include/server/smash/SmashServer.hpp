@@ -1,0 +1,73 @@
+/*
+** EPITECH PROJECT, 2026
+** G-ING-500-PAR-5-1-rtype-11 [WSL: Ubuntu]
+** File description:
+** SmashServer
+*/
+
+#ifndef SMASHSERVER_HPP_
+#define SMASHSERVER_HPP_
+
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <unordered_map>
+#include "engine/ecs/registry.hpp"
+#include "engine/math/vec2.hpp"
+#include "protocol/Protocol.hpp"
+#include "server/NetworkServer.hpp"
+#include "server/PacketsQueue.hpp"
+#include "server/smash/Player.hpp"
+
+class SmashServer {
+    public:
+        static constexpr uint8_t MAX_PLAYERS = 4;
+        static constexpr std::chrono::seconds TIMEOUT{3}; // no packet for that long: the client crashed
+
+        // Arena in px, the client window is 1280x720
+        static constexpr vec2 STAGE_POS{240.F, 560.F};
+        static constexpr vec2 STAGE_SIZE{800.F, 60.F};
+        static constexpr vec2 PLAYER_SIZE{50.F, 80.F};
+        static constexpr float SPAWN_Y = 300.F;
+        static constexpr float FALL_LIMIT = 1000.F; // below that the player goes back to its spawn point
+
+        SmashServer(PacketsQueue<smashPacket::Packet> &packetsQueue, NetworkServer &network);
+
+        void run();
+        void stop();
+
+    private:
+        // Received packets
+        void handlePackets();
+        void handlePacket(smashPacket::Packet &packet);
+        void onConnect(int clientId);
+
+        // Sent packets
+        void send(int clientId, smashPacket::OpCode opcode);
+        void send(int clientId, smashPacket::OpCode opcode, uint8_t data);
+        void sendToAll(smashPacket::Packet packet);
+        void sendSnapshot();
+
+        // Players
+        int findFreeSlot() const; // -1: no free slot
+        void removePlayer(int clientId, const char *reason);
+        void checkTimeouts();
+
+        // World (ECS)
+        void spawnStage();
+        std::size_t spawnCharacter(uint8_t slot);
+        static vec2 spawnPoint(uint8_t slot);
+        void applyInputs();
+        void respawnFallenPlayers();
+
+        registry _registry; // only used by the game thread
+
+        PacketsQueue<smashPacket::Packet> &_packetsQueue;
+        NetworkServer &_network;
+        std::unordered_map<int, Player> _players; // key: clientId given by NetworkServer
+        smashPacket::MatchPhase _phase = smashPacket::MatchPhase::WAITING;
+        std::atomic<bool> _running{true};
+};
+
+#endif /* !SMASHSERVER_HPP_ */
