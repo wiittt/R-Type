@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <unordered_map>
+#include "components/components.hpp"
 #include "engine/ecs/registry.hpp"
 #include "engine/math/vec2.hpp"
 #include "protocol/Protocol.hpp"
@@ -31,6 +32,16 @@ class SmashServer {
         static constexpr vec2 PLAYER_SIZE{50.F, 80.F};
         static constexpr float SPAWN_Y = 300.F;
         static constexpr float FALL_LIMIT = 1000.F; // below that the player goes back to its spawn point
+
+        // Basic attack: a box in front of the character
+        static constexpr vec2 ATTACK_SIZE{40.F, 30.F};
+        static constexpr float ATTACK_Y = 20.F;           // from the top of the character
+        static constexpr float ATTACK_DURATION = 0.25F;   // s
+        static constexpr float ATTACK_DAMAGE = 8.F;       // %
+        static constexpr float ATTACK_KNOCKBACK = 400.F;  // px/s at 0%
+        static constexpr float ATTACK_KNOCKBACK_SCALE = 8.F; // px/s more per % of the target
+        static constexpr vec2 KNOCKBACK_DIR{0.8F, -0.6F}; // up and away, for an attacker facing right
+        static constexpr float HITSTUN = 0.3F;            // s without control after being hit
 
         SmashServer(PacketsQueue<smashPacket::Packet> &packetsQueue, NetworkServer &network);
 
@@ -60,6 +71,13 @@ class SmashServer {
         static vec2 spawnPoint(uint8_t slot);
         void applyInputs();
         void respawnFallenPlayers();
+
+        // Combat
+        void startAttack(Player &player);
+        void endAttack(Player &player);
+        void updateCombat(float dt);
+        void applyHits(Player &attacker);
+        void hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft);
 
         registry _registry; // only used by the game thread
 
