@@ -6,6 +6,7 @@
 */
 
 #include "server/smash/SmashServer.hpp"
+#include <algorithm>
 #include <deque>
 #include <iostream>
 #include <vector>
@@ -36,6 +37,7 @@ void SmashServer::run()
             applyInputs();
             for (int step = 0; step < steps; ++step) {
                 _registry.run_systems(static_cast<float>(timer.dt()));
+                updateCombat(static_cast<float>(timer.dt()));
             }
             respawnFallenPlayers();
             sendSnapshot();
@@ -160,14 +162,26 @@ static smashPacket::EntityInfo makeEntityInfo(std::size_t id, smashPacket::Entit
     return info;
 }
 
-static smashPacket::EntityState movementState(const component::velocity &vel, const component::grounded &ground, uint8_t buttons)
+// The action in progress if there is one, else how the character moves
+static smashPacket::EntityState characterState(const component::state &status, const component::velocity &vel,
+    const component::grounded &ground)
 {
+    switch (status.state) {
+        case component::player_state::ATTACK:
+            return smashPacket::EntityState::ATTACK;
+        case component::player_state::SPECIAL_ATTACK:
+            return smashPacket::EntityState::SPECIAL;
+        case component::player_state::HIT:
+            return smashPacket::EntityState::HIT;
+        case component::player_state::SHIELD:
+            return smashPacket::EntityState::SHIELD;
+        case component::player_state::IDLE:
+            break;
+    }
     if (!ground.grounded)
         return smashPacket::EntityState::JUMP;
     if (vel.v.x != 0.F)
         return smashPacket::EntityState::RUN;
-    if (buttons & smashPacket::Button::ATTACK)
-        return smashPacket::EntityState::ATTACK;
     return smashPacket::EntityState::IDLE;
 }
 
@@ -178,6 +192,7 @@ void SmashServer::sendSnapshot()
     const auto &velocities = world.get_components<component::velocity>();
     const auto &colliders = world.get_components<component::collider>();
     const auto &grounds = world.get_components<component::grounded>();
+    const auto &states = world.get_components<component::state>();
     const auto &lives = world.get_components<component::lives>();
     const auto &damages = world.get_components<component::damage>();
     const auto &solids = world.get_components<component::solid>();
@@ -196,7 +211,7 @@ void SmashServer::sendSnapshot()
         smashPacket::EntityInfo character = makeEntityInfo(player.entity, smashPacket::EntityType::PLAYER,
             *positions[player.entity], *colliders[player.entity]);
         character.slot = player.slot;
-        character.state = movementState(*velocities[player.entity], *grounds[player.entity], player.buttons);
+        character.state = characterState(*states[player.entity], *velocities[player.entity], *grounds[player.entity]);
         character.facingLeft = player.facingLeft ? 1 : 0;
         snapshot.entities.push_back(character);
     }
@@ -236,6 +251,7 @@ void SmashServer::removePlayer(int clientId, const char *reason)
     }
     uint8_t slot = _players[clientId].slot;
 
+    endAttack(_players[clientId]);
     _registry.kill_entity(registry::entity_from_index(_players[clientId].entity));
     _players.erase(clientId);
     _network.removeClient(clientId);
@@ -302,10 +318,12 @@ vec2 SmashServer::spawnPoint(uint8_t slot)
 void SmashServer::applyInputs()
 {
     auto &inputs = _registry.get_components<component::input_actions>();
+    auto &states = _registry.get_components<component::state>();
 
     for (auto &entry : _players) {
         Player &player = entry.second;
         component::input_actions &input = *inputs[player.entity];
+        bool idle = states[player.entity]->state == component::player_state::IDLE;
 
         input.left = (player.buttons & smashPacket::Button::LEFT) != 0;
         input.right = (player.buttons & smashPacket::Button::RIGHT) != 0;
@@ -313,8 +331,11 @@ void SmashServer::applyInputs()
         input.attack = (player.buttons & smashPacket::Button::ATTACK) != 0;
         input.special = (player.buttons & smashPacket::Button::SPECIAL) != 0;
         input.shield = (player.buttons & smashPacket::Button::SHIELD) != 0;
-        if (input.left != input.right)
-            player.facingLeft = input.left;
+        if (input.left != input.right && idle)
+            player.facingLeft = input.left; // no turning during attack or hit
+        if (input.attack && !player.attackHeld && idle)
+            startAttack(player);
+        player.attackHeld = input.attack;
     }
 }
 
@@ -334,3 +355,31 @@ void SmashServer::respawnFallenPlayers()
         }
     }
 }
+
+// Combat
+
+// Basic attack: a hitbox in front of the character for ATTACK_DURATION
+void SmashServer::startAttack(Player &player)
+{
+    entity_t hitbox = _registry.spawn_entity();
+    vec2 offset{player.facingLeft ? -ATTACK_SIZE.x : PLAYER_SIZE.x, ATTACK_Y};
+
+    _registry.add_component(hitbox, component::position{_registry.get_components<component::position>()[player.entity]->p});
+    _registry.add_component(hitbox,
+        component::hit_box{ATTACK_SIZE, offset, ATTACK_DAMAGE, ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_SCALE});
+    _registry.add_component(hitbox, component::owner{player.entity});
+    _registry.add_component(hitbox, component::touches{});
+    _registry.get_components<component::state>()[player.entity]->state = component::player_state::ATTACK;
+    player.attack = hitbox;
+    player.attackHits.clear();
+    player.stateTimer = ATTACK_DURATION;
+}
+
+void SmashServer::endAttack(Player &player)
+{
+    if (!player.attack)
+        return;
+    _registry.kill_entity(registry::entity_from_index(*player.attack));
+    player.attack.reset();
+}
+
