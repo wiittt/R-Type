@@ -383,3 +383,59 @@ void SmashServer::endAttack(Player &player)
     player.attack.reset();
 }
 
+// After the systems: attacks hit what hit_report_system found, then ATTACK and HIT run out
+void SmashServer::updateCombat(float dt)
+{
+    auto &states = _registry.get_components<component::state>();
+
+    for (auto &entry : _players) {
+        Player &player = entry.second;
+        component::state &status = *states[player.entity];
+
+        if (player.attack)
+            applyHits(player);
+        if (status.state == component::player_state::IDLE)
+            continue;
+        player.stateTimer -= dt;
+        if (player.stateTimer <= 0.F) {
+            endAttack(player);
+            status.state = component::player_state::IDLE;
+        }
+    }
+}
+
+// touches has no memory: attackHits keeps an attack from hitting the same character every tick
+void SmashServer::applyHits(Player &attacker)
+{
+    auto &positions = _registry.get_components<component::position>();
+    const component::hit_box &box = *_registry.get_components<component::hit_box>()[*attacker.attack];
+    const component::touches &touches = *_registry.get_components<component::touches>()[*attacker.attack];
+
+    for (std::size_t victimEntity : touches.victims) {
+        for (auto &entry : _players) {
+            Player &victim = entry.second;
+            bool alreadyHit = std::find(attacker.attackHits.begin(), attacker.attackHits.end(), victimEntity)
+                != attacker.attackHits.end();
+
+            if (victim.entity != victimEntity || alreadyHit)
+                continue;
+            attacker.attackHits.push_back(victimEntity);
+            hitPlayer(victim, box, attacker.facingLeft);
+        }
+    }
+    positions[*attacker.attack]->p = positions[attacker.entity]->p; // the hitbox follows the character
+}
+
+// The more damage the victim has, the further it flies
+void SmashServer::hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft)
+{
+    component::damage &damage = *_registry.get_components<component::damage>()[victim.entity];
+    vec2 direction{towardLeft ? -KNOCKBACK_DIR.x : KNOCKBACK_DIR.x, KNOCKBACK_DIR.y};
+
+    damage.percentage += box.base_damage;
+    _registry.get_components<component::velocity>()[victim.entity]->v =
+        direction * (box.base_knockback + box.knockback_scale * damage.percentage);
+    endAttack(victim); // a hit cancels the victim's own attack
+    _registry.get_components<component::state>()[victim.entity]->state = component::player_state::HIT;
+    victim.stateTimer = HITSTUN;
+}
