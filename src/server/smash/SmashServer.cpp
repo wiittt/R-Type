@@ -368,6 +368,8 @@ void SmashServer::respawnFallenPlayers()
 {
     auto &positions = _registry.get_components<component::position>();
     auto &velocities = _registry.get_components<component::velocity>();
+    auto &damages = _registry.get_components<component::damage>();
+    auto &lives = _registry.get_components<component::lives>();
 
     for (const auto &entry : _players) {
         const Player &player = entry.second;
@@ -376,6 +378,12 @@ void SmashServer::respawnFallenPlayers()
         if (pos.p.y > FALL_LIMIT) {
             pos.p = spawnPoint(player.slot);
             velocities[player.entity]->v = vec2{};
+            damages[player.entity]->percentage = 0.F;
+            lives[player.entity]->lives -= 1;
+            if (lives[player.entity]->lives <= 0) {
+                std::cout << "Player " << static_cast<int>(player.slot) + 1 << " is out of lives\n";
+                // Implement KO with a "PLAYER_KO" packet and removePlayer() when the player is out of lives
+            }
         }
     }
 }
