@@ -148,17 +148,17 @@ void SmashServer::sendToAll(smashPacket::Packet packet)
     }
 }
 
-static smashPacket::EntityInfo makeEntityInfo(std::size_t id, smashPacket::EntityType type,
-    const component::position &pos, const component::collider &col)
+// topLeft and size: the rectangle the client draws
+static smashPacket::EntityInfo makeEntityInfo(std::size_t id, smashPacket::EntityType type, vec2 topLeft, vec2 size)
 {
     smashPacket::EntityInfo info;
 
     info.id = static_cast<uint32_t>(id);
     info.type = type;
-    info.x = pos.p.x + col.offset.x;
-    info.y = pos.p.y + col.offset.y;
-    info.width = static_cast<uint16_t>(col.size.x);
-    info.height = static_cast<uint16_t>(col.size.y);
+    info.x = topLeft.x;
+    info.y = topLeft.y;
+    info.width = static_cast<uint16_t>(size.x);
+    info.height = static_cast<uint16_t>(size.y);
     return info;
 }
 
@@ -196,6 +196,8 @@ void SmashServer::sendSnapshot()
     const auto &lives = world.get_components<component::lives>();
     const auto &damages = world.get_components<component::damage>();
     const auto &solids = world.get_components<component::solid>();
+    const auto &hitBoxes = world.get_components<component::hit_box>();
+    const auto &owners = world.get_components<component::owner>();
     smashPacket::Snapshot snapshot;
 
     snapshot.phase = _phase;
@@ -208,15 +210,24 @@ void SmashServer::sendSnapshot()
         info.damage = static_cast<uint16_t>(damages[player.entity]->percentage);
         snapshot.players.push_back(info);
 
+        const component::collider &body = *colliders[player.entity];
         smashPacket::EntityInfo character = makeEntityInfo(player.entity, smashPacket::EntityType::PLAYER,
-            *positions[player.entity], *colliders[player.entity]);
+            positions[player.entity]->p + body.offset, body.size);
         character.slot = player.slot;
         character.state = characterState(*states[player.entity], *velocities[player.entity], *grounds[player.entity]);
         character.facingLeft = player.facingLeft ? 1 : 0;
         snapshot.entities.push_back(character);
     }
     for (auto &&[id, pos, col, solid] : indexed_zipper(positions, colliders, solids))
-        snapshot.entities.push_back(makeEntityInfo(id, smashPacket::EntityType::PLATFORM, pos, col));
+        snapshot.entities.push_back(makeEntityInfo(id, smashPacket::EntityType::PLATFORM, pos.p + col.offset, col.size));
+    // a hitbox with a velocity is a projectile, melee hitboxes don't move by themselves
+    for (auto &&[id, pos, box, vel, from] : indexed_zipper(positions, hitBoxes, velocities, owners)) {
+        smashPacket::EntityInfo projectile = makeEntityInfo(id, smashPacket::EntityType::PROJECTILE,
+            pos.p + box.offset, box.size);
+        projectile.slot = slotOf(from.id);
+        projectile.facingLeft = vel.v.x < 0.F ? 1 : 0;
+        snapshot.entities.push_back(projectile);
+    }
 
     smashPacket::Packet packet;
     packet.encodeAndPushData(smashPacket::OpCode::SNAPSHOT);
@@ -244,6 +255,15 @@ int SmashServer::findFreeSlot() const
     return -1;
 }
 
+uint8_t SmashServer::slotOf(std::size_t entity) const
+{
+    for (const auto &entry : _players) {
+        if (entry.second.entity == entity)
+            return entry.second.slot;
+    }
+    return smashPacket::NO_SLOT;
+}
+
 void SmashServer::removePlayer(int clientId, const char *reason)
 {
     if (_players.count(clientId) == 0) {
@@ -252,6 +272,7 @@ void SmashServer::removePlayer(int clientId, const char *reason)
     uint8_t slot = _players[clientId].slot;
 
     endAttack(_players[clientId]);
+    removeProjectiles(_players[clientId].entity);
     _registry.kill_entity(registry::entity_from_index(_players[clientId].entity));
     _players.erase(clientId);
     _network.removeClient(clientId);
@@ -335,7 +356,10 @@ void SmashServer::applyInputs()
             player.facingLeft = input.left; // no turning during attack or hit
         if (input.attack && !player.attackHeld && idle)
             startAttack(player);
+        else if (input.special && !player.specialHeld && idle)
+            startSpecial(player);
         player.attackHeld = input.attack;
+        player.specialHeld = input.special;
     }
 }
 
@@ -383,11 +407,12 @@ void SmashServer::endAttack(Player &player)
     player.attack.reset();
 }
 
-// After the systems: attacks hit what hit_report_system found, then ATTACK and HIT run out
+// After the systems: attacks hit what hit_report_system found, then ATTACK, SPECIAL_ATTACK and HIT run out
 void SmashServer::updateCombat(float dt)
 {
     auto &states = _registry.get_components<component::state>();
 
+    updateProjectiles();
     for (auto &entry : _players) {
         Player &player = entry.second;
         component::state &status = *states[player.entity];
@@ -438,4 +463,64 @@ void SmashServer::hitPlayer(Player &victim, const component::hit_box &box, bool 
     endAttack(victim); // a hit cancels the victim's own attack
     _registry.get_components<component::state>()[victim.entity]->state = component::player_state::HIT;
     victim.stateTimer = HITSTUN;
+}
+
+// Special attack: a projectile that flies straight ahead until it touches something (or its lifetime runs out)
+void SmashServer::startSpecial(Player &player)
+{
+    vec2 shooter = _registry.get_components<component::position>()[player.entity]->p;
+    vec2 offset{player.facingLeft ? -PROJECTILE_SIZE.x : PLAYER_SIZE.x, PROJECTILE_Y};
+    vec2 speed{player.facingLeft ? -PROJECTILE_SPEED : PROJECTILE_SPEED, 0.F};
+    entity_t projectile = _registry.spawn_entity();
+
+    _registry.add_component(projectile, component::position{shooter + offset});
+    _registry.add_component(projectile, component::velocity{speed});
+    _registry.add_component(projectile, component::hit_box{PROJECTILE_SIZE, vec2{}, PROJECTILE_DAMAGE,
+        PROJECTILE_KNOCKBACK, PROJECTILE_KNOCKBACK_SCALE});
+    _registry.add_component(projectile, component::owner{player.entity});
+    _registry.add_component(projectile, component::touches{});
+    _registry.add_component(projectile, component::lifetime{PROJECTILE_LIFETIME});
+    _registry.get_components<component::state>()[player.entity]->state = component::player_state::SPECIAL_ATTACK;
+    player.stateTimer = SPECIAL_DURATION;
+}
+
+// Anything with a body stops a projectile: it hits the characters it touches, then it is gone
+void SmashServer::updateProjectiles()
+{
+    auto &hitBoxes = _registry.get_components<component::hit_box>();
+    auto &velocities = _registry.get_components<component::velocity>();
+    auto &touches = _registry.get_components<component::touches>();
+    std::vector<std::size_t> projectiles;
+
+    for (auto &&[id, box, vel] : indexed_zipper(hitBoxes, velocities))
+        projectiles.push_back(id);
+    for (std::size_t id : projectiles) {
+        const std::vector<std::size_t> &victims = touches[id]->victims;
+
+        if (victims.empty())
+            continue;
+        for (std::size_t victimEntity : victims) {
+            for (auto &entry : _players) {
+                if (entry.second.entity == victimEntity)
+                    hitPlayer(entry.second, *hitBoxes[id], velocities[id]->v.x < 0.F);
+            }
+        }
+        _registry.kill_entity(registry::entity_from_index(id));
+    }
+}
+
+// Its entity id will be reused: the projectiles of a player who left must not outlive it
+void SmashServer::removeProjectiles(std::size_t ownerEntity)
+{
+    auto &hitBoxes = _registry.get_components<component::hit_box>();
+    auto &velocities = _registry.get_components<component::velocity>();
+    auto &owners = _registry.get_components<component::owner>();
+    std::vector<std::size_t> owned;
+
+    for (auto &&[id, box, vel, from] : indexed_zipper(hitBoxes, velocities, owners)) {
+        if (from.id == ownerEntity)
+            owned.push_back(id);
+    }
+    for (std::size_t id : owned)
+        _registry.kill_entity(registry::entity_from_index(id));
 }
