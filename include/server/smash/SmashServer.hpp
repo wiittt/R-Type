@@ -43,6 +43,16 @@ class SmashServer {
         static constexpr vec2 KNOCKBACK_DIR{0.8F, -0.6F}; // up and away, for an attacker facing right
         static constexpr float HITSTUN = 0.3F;            // s without control after being hit
 
+        // Special attack: a projectile shot straight ahead
+        static constexpr vec2 PROJECTILE_SIZE{20.F, 12.F};
+        static constexpr float PROJECTILE_Y = 30.F;               // from the top of the character
+        static constexpr float PROJECTILE_SPEED = 700.F;          // px/s
+        static constexpr float PROJECTILE_LIFETIME = 1.F;         // s before it vanishes
+        static constexpr float PROJECTILE_DAMAGE = 5.F;           // %
+        static constexpr float PROJECTILE_KNOCKBACK = 200.F;      // px/s at 0%
+        static constexpr float PROJECTILE_KNOCKBACK_SCALE = 3.F;  // px/s more per % of the target
+        static constexpr float SPECIAL_DURATION = 0.35F;          // s in SPECIAL_ATTACK after a shot
+
         SmashServer(PacketsQueue<smashPacket::Packet> &packetsQueue, NetworkServer &network);
 
         void run();
@@ -78,6 +88,10 @@ class SmashServer {
         void updateCombat(float dt);
         void applyHits(Player &attacker);
         void hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft);
+        void startSpecial(Player &player);
+        void updateProjectiles();
+        void removeProjectiles(std::size_t ownerEntity);
+        uint8_t slotOf(std::size_t entity) const; // NO_SLOT: not a character
 
         registry _registry; // only used by the game thread
 
