@@ -11,10 +11,8 @@
 #include <cstddef>
 #include <functional>
 #include <stdexcept>
-#include <string>
 #include <type_traits>
 #include <typeindex>
-#include <typeinfo>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -22,55 +20,29 @@
 
 class entity_t {
     public:
-        [[nodiscard]] operator std::size_t() const { return _id; }
+        [[nodiscard]] operator std::size_t() const;
         friend class registry;
 
     private:
-        explicit entity_t(std::size_t index) : _id(index) {}
+        explicit entity_t(std::size_t index);
         std::size_t _id;
 };
 
 class registry {
     public:
-        [[nodiscard]] auto is_alive(entity_t const &ent) const -> bool {
-            std::size_t const index = ent;
+        [[nodiscard]] auto is_alive(entity_t const &ent) const -> bool;
 
-            return index < _alive.size() && _alive[index];
-        }
+        auto spawn_entity() -> entity_t;
 
-        auto spawn_entity() -> entity_t {
-            std::size_t index = 0;
+        static auto entity_from_index(std::size_t idx) -> entity_t;
 
-            if (!_free_ids.empty()) {
-                index = _free_ids.back();
-                _free_ids.pop_back();
-                _alive[index] = true;
-            } else {
-                index = _entities_count++;
-                _alive.push_back(true);
-            }
-            return entity_t(index);
-        }
+        void kill_entity(entity_t const &ent);
 
-        static auto entity_from_index(std::size_t idx) -> entity_t { return entity_t(idx); }
-
-        void kill_entity(entity_t const &ent) {
-            std::size_t const index = ent;
-
-            if (index >= _alive.size() || !_alive[index]) {
-                return;
-            }
-            for (auto &deleter : _deleters) {
-                deleter(*this, ent);
-            }
-            _alive[index] = false;
-            _free_ids.push_back(index);
-        }
+        void kill_entity_later(entity_t const &ent);
 
         template <typename Component>
         auto add_component(entity_t const &target, Component &&comp) -> auto & {
             using comp_t = std::decay_t<Component>;
-
             return get_components<comp_t>().insert_at(target, std::forward<Component>(comp));
         }
 
@@ -112,15 +84,12 @@ class registry {
 
         template <typename Component>
         void add_component_later(entity_t const &target, Component &&comp) {
-            using comp_t = std::decay_t<Component>;
-
-            _command_list.emplace_back(
-                [target, value = comp_t(std::forward<Component>(comp))](registry &reg) mutable {
-                    if (!reg.is_alive(target)) {
-                        return;
-                    }
-                    reg.add_component(target, std::move(value));
-                });
+            _command_list.emplace_back([target, comp = std::forward<Component>(comp)](registry &reg) mutable -> auto {
+                if (!reg.is_alive(target)) {
+                    return;
+                }
+                reg.add_component(target, std::move(comp));
+            });
         }
 
         template <typename Component>
@@ -130,12 +99,6 @@ class registry {
                     return;
                 }
                 reg.remove_component<Component>(from);
-            });
-        }
-
-        void kill_entity_later(entity_t const &ent) {
-            _command_list.emplace_back([ent](registry &reg) {
-                reg.kill_entity(ent);
             });
         }
 
@@ -149,35 +112,14 @@ class registry {
             _render_systems.push_back(make_system<Components...>(std::forward<Function>(func)));
         }
 
-        void apply_commands() {
-            auto pending = std::move(_command_list);
+        void apply_commands();
 
-            _command_list.clear();
-            for (auto &command : pending) {
-                command(*this);
-            }
-        }
+        void run_systems(float delta);
 
-        void run_systems(float delta) {
-            _dt = delta;
+        void run_render_systems(float interpolation);
 
-            for (auto &system : _systems) {
-                system(*this);
-                apply_commands();
-            }
-        }
-
-        void run_render_systems(float interpolation) {
-            _alpha = interpolation;
-
-            for (auto &system : _render_systems) {
-                system(*this);
-                apply_commands();
-            }
-        }
-
-        [[nodiscard]] auto dt() const -> float { return _dt; }
-        [[nodiscard]] auto alpha() const -> float { return _alpha; }
+        [[nodiscard]] auto dt() const -> float;
+        [[nodiscard]] auto alpha() const -> float;
 
     private:
         template <class... Components, typename Function>
@@ -190,10 +132,8 @@ class registry {
         template <class Component>
         auto find_array() -> std::any & {
             auto found = _components_arrays.find(std::type_index(typeid(Component)));
-
             if (found == _components_arrays.end()) {
-                throw std::out_of_range(std::string("component not registered: ")
-                    + typeid(Component).name());
+                throw std::runtime_error("Component array not found");
             }
             return found->second;
         }
@@ -201,10 +141,8 @@ class registry {
         template <class Component>
         auto find_array() const -> std::any const & {
             auto found = _components_arrays.find(std::type_index(typeid(Component)));
-
             if (found == _components_arrays.end()) {
-                throw std::out_of_range(std::string("component not registered: ")
-                    + typeid(Component).name());
+                throw std::runtime_error("Component array not found");
             }
             return found->second;
         }

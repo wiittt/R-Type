@@ -147,7 +147,7 @@ void hit_report_system(registry & /*reg*/,
     sparse_array<component::touches> &touches)
 {
     for (auto &&[idx, pos, hitbox, report] : indexed_zipper(positions, hit_boxes, touches)) {
-        auto const attack = make_aabb(aabb_config{pos.p, hitbox.offset, hitbox.size});
+        auto const attack = make_aabb(aabb_config{.pos=pos.p, .offset=hitbox.offset, .size=hitbox.size});
         std::optional<std::size_t> owner_id;
 
         if (idx < owners.size() && owners[idx]) {
