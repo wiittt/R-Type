@@ -2,14 +2,13 @@
 ** EPITECH PROJECT, 2026
 ** sparse_array
 ** File description:
-** class template 
+** sparse_array declaration
 */
 
 #pragma once
 
-#include <memory>
+
 #include <optional>
-#include <utility>
 #include <vector>
 
 template <typename Component>
@@ -30,58 +29,30 @@ class sparse_array {
         auto operator=(sparse_array const &) -> sparse_array & = default;
         auto operator=(sparse_array &&) noexcept -> sparse_array & = default;
 
-        auto operator[](size_type idx) -> reference_type { return _data[idx]; }
-        auto operator[](size_type idx) const -> const_reference_type { return _data[idx]; }
+        auto operator[](size_type idx) -> reference_type;
+        auto operator[](size_type idx) const -> const_reference_type;
 
-        auto begin() -> iterator { return _data.begin(); }
-        auto begin() const -> const_iterator { return _data.begin(); }
-        auto cbegin() const -> const_iterator { return _data.cbegin(); }
-        auto end() -> iterator { return _data.end(); }
-        auto end() const -> const_iterator { return _data.end(); }
-        auto cend() const -> const_iterator { return _data.cend(); }
+        auto begin() -> iterator;
+        auto begin() const -> const_iterator;
+        auto cbegin() const -> const_iterator;
+        auto end() -> iterator;
+        auto end() const -> const_iterator;
+        auto cend() const -> const_iterator;
 
-        auto size() const -> size_type { return _data.size(); }
+        auto size() const -> size_type;
 
-        auto insert_at(size_type pos, Component const &component) -> reference_type {
-            resize_vec(pos);
-            _data[pos] = component;
-            return _data[pos];
-        }
-
-        auto insert_at(size_type pos, Component &&component) -> reference_type {
-            resize_vec(pos);
-            _data[pos] = std::move(component);
-            return _data[pos];
-        }
+        auto insert_at(size_type pos, Component const &component) -> reference_type;
+        auto insert_at(size_type pos, Component &&component) -> reference_type;
 
         template <class... Params>
-        auto emplace_at(size_type pos, Params &&...params) -> reference_type {
-            resize_vec(pos);
-            _data[pos].emplace(std::forward<Params>(params)...);
-            return _data[pos];
-        }
+        auto emplace_at(size_type pos, Params &&...params) -> reference_type;
 
-        void erase(size_type pos) {
-            if (pos < _data.size()) {
-                _data[pos].reset();
-            }
-        }
+        void erase(size_type pos);
 
-        size_type get_index(value_type const &val) const {
-            for (size_type i = 0; i < _data.size(); ++i) {
-                if (std::addressof(_data[i]) == std::addressof(val)) {
-                    return i;
-                }
-            }
-            return _data.size();
-        }
+        auto get_index(value_type const &val) const -> size_type;
 
     private:
-        void resize_vec(size_type pos) {
-            if (pos >= _data.size()) {
-                _data.resize(pos + 1);
-            }
-        }
+        void resize_vec(size_type pos);
 
         container_t _data;
 };
