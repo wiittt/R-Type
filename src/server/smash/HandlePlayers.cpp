@@ -52,7 +52,7 @@ void SmashServer::removePlayer(int clientId, const char *reason)
     _network.removeClient(clientId);
     std::cout << "Player " << slot + 1 << " " << reason << "\n";
 
-    smashPacket::Packet packet;
+    engine::net::Packet packet;
     packet.encodeAndPushData(smashPacket::OpCode::PLAYER_LEFT);
     packet.encodeAndPushData(slot);
     sendToAll(packet);

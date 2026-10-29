@@ -12,8 +12,7 @@
 #include <iostream>
 #include <string>
 #include <thread>
-#include "server/NetworkServer.hpp"
-#include "server/PacketsQueue.hpp"
+#include "engine/network/NetworkServer.hpp"
 #include "server/smash/SmashServer.hpp"
 
 static constexpr uint16_t DEFAULT_PORT = 4242;
@@ -34,8 +33,8 @@ static void runGame(SmashServer &server)
     }
 }
 
-// Thread 1 (main): owns the queue, waits for Ctrl+C and stops everything
-// Thread 2: NetworkServer, receives and sends the packets
+// Thread 1 (main): waits for Ctrl+C and stops everything
+// Thread 2: the engine's NetworkServer, receives and sends the packets
 // Thread 3: SmashServer, game logic
 int main(int ac, char **av)
 {
@@ -45,9 +44,8 @@ int main(int ac, char **av)
         if (ac > 1) {
             port = static_cast<uint16_t>(std::stoi(av[1]));
         }
-        PacketsQueue<smashPacket::Packet> packetsQueue;
-        NetworkServer network(port, packetsQueue);
-        SmashServer server(packetsQueue, network);
+        engine::net::NetworkServer network(port, SmashServer::MAX_PLAYERS, SmashServer::NETWORK_IDLE_TIMEOUT);
+        SmashServer server(network);
         std::signal(SIGINT, onSignal);
         std::signal(SIGTERM, onSignal);
 

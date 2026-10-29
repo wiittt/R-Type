@@ -14,9 +14,9 @@
 
 void SmashServer::handlePackets()
 {
-    std::deque<smashPacket::Packet> packets = _packetsQueue.popAllInQueue();
+    std::deque<engine::net::Packet> packets = _network.receiveAll();
 
-    for (smashPacket::Packet &packet : packets) {
+    for (engine::net::Packet &packet : packets) {
         try {
             handlePacket(packet);
         } catch (const std::exception &) {
@@ -24,7 +24,7 @@ void SmashServer::handlePackets()
     }
 }
 
-void SmashServer::handlePacket(smashPacket::Packet &packet)
+void SmashServer::handlePacket(engine::net::Packet &packet)
 {
     int clientId = packet.getClientId();
     smashPacket::OpCode opcode = packet.decodeData<smashPacket::OpCode>();

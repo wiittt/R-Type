@@ -16,15 +16,17 @@
 #include "components/components.hpp"
 #include "engine/ecs/registry.hpp"
 #include "engine/math/vec2.hpp"
+#include "engine/network/NetworkServer.hpp"
 #include "protocol/Protocol.hpp"
-#include "server/NetworkServer.hpp"
-#include "server/PacketsQueue.hpp"
 #include "server/smash/Player.hpp"
 
 class SmashServer {
     public:
         static constexpr uint8_t MAX_PLAYERS = 4;
         static constexpr std::chrono::seconds TIMEOUT{3}; // no packet for that long: the client crashed
+        // Given to the engine's NetworkServer: when its table is full, it forgets an address silent for that long.
+        // Must stay longer than TIMEOUT, or a player could be forgotten while still in the game.
+        static constexpr std::chrono::seconds NETWORK_IDLE_TIMEOUT{10};
 
         // Arena in px, the client window is 1280x720
         static constexpr vec2 STAGE_POS{240.F, 560.F};
@@ -53,7 +55,7 @@ class SmashServer {
         static constexpr float PROJECTILE_KNOCKBACK_SCALE = 3.F;  // px/s more per % of the target
         static constexpr float SPECIAL_DURATION = 0.35F;          // s in SPECIAL_ATTACK after a shot
 
-        SmashServer(PacketsQueue<smashPacket::Packet> &packetsQueue, NetworkServer &network);
+        explicit SmashServer(engine::net::NetworkServer &network);
 
         void run();
         void stop();
@@ -61,13 +63,13 @@ class SmashServer {
     private:
         // Received packets (HandlePackets.cpp)
         void handlePackets();
-        void handlePacket(smashPacket::Packet &packet);
+        void handlePacket(engine::net::Packet &packet);
         void onConnect(int clientId);
 
         // Sent packets (SendPackets.cpp)
         void send(int clientId, smashPacket::OpCode opcode);
         void send(int clientId, smashPacket::OpCode opcode, uint8_t data);
-        void sendToAll(smashPacket::Packet packet);
+        void sendToAll(engine::net::Packet packet);
         void sendSnapshot();
 
         // Players (HandlePlayers.cpp)
@@ -97,8 +99,7 @@ class SmashServer {
 
         registry _registry; // only used by the game thread
 
-        PacketsQueue<smashPacket::Packet> &_packetsQueue;
-        NetworkServer &_network;
+        engine::net::NetworkServer &_network; // every packet goes through it
         std::unordered_map<int, Player> _players; // key: clientId given by NetworkServer
         smashPacket::MatchPhase _phase = smashPacket::MatchPhase::WAITING;
         std::atomic<bool> _running{true};
