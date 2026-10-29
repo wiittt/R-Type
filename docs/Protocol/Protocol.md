@@ -16,20 +16,30 @@ Code: [include/protocol/Protocol.hpp](../include/protocol/Protocol.hpp)
 | `0x04` | CONNECT_REJECT | server → client | none |
 | `0x05` | PLAYER_LEFT | server → client | `slot` u8 |
 | `0x10` | PLAYER_READY | client → server | none |
+| `0x11` | LIST_ROOMS | client → server | none |
+| `0x12` | ROOM_LIST | server → client | see [Room list](#room-list) |
+| `0x13` | CREATE_ROOM | client → server | none |
+| `0x14` | JOIN_ROOM | client → server | `roomId` u8 |
+| `0x15` | LEAVE_ROOM | client → server | none |
 | `0x20` | PLAYER_INPUT | client → server | `buttons` u8 |
 | `0x30` | SNAPSHOT | server → client | see [Snapshot](#snapshot) |
 | `0x40` | PLAYER_DIED | server → client | see [Player died](#player-died) |
 
 ## How a game goes
 
-1. The client sends CONNECT_REQUEST until it gets an answer:
-   - CONNECT_ACCEPT gives the player its `slot` (0 to 3), used for its color and its place on the HUD.
-   - CONNECT_REJECT means the server is full (4 players) or a match has already started.
-2. In the lobby, the player presses a key to send PLAYER_READY. The match starts when at least 2 players are connected and all of them are ready.
-3. During the game, the client sends PLAYER_INPUT every frame with the buttons currently held.
-4. The server sends a SNAPSHOT to every client 60 times per second.
-5. When a player is knocked out of the arena, every client receives PLAYER_DIED.
-6. A client that quits sends DISCONNECT. If the server receives nothing from a client for 3 seconds, it considers that the client crashed. In both cases, the other clients receive PLAYER_LEFT.
+1. The client sends CONNECT_REQUEST until it gets a ROOM_LIST: it is now in the lobby. It can send LIST_ROOMS to refresh the list.
+2. The client sends CREATE_ROOM or JOIN_ROOM until it gets an answer:
+   - CONNECT_ACCEPT gives the player its `slot` (0 to 3) in the room, used for its color and its place on the HUD.
+   - CONNECT_REJECT means the room does not exist, is full (4 players), its match has already started, or the server already has 8 rooms.
+
+   Sending CREATE_ROOM or JOIN_ROOM again while already in a room only gets CONNECT_ACCEPT again, so retrying is safe. To change room, send LEAVE_ROOM first (the server answers with a ROOM_LIST), or JOIN_ROOM another room directly.
+3. In the room, the player presses a key to send PLAYER_READY. The match starts when at least 2 players are connected and all of them are ready.
+4. During the game, the client sends PLAYER_INPUT every frame with the buttons currently held.
+5. The server sends a SNAPSHOT of its room to every client in it, 60 times per second.
+6. When a player is knocked out of the arena, every client of the room receives PLAYER_DIED.
+7. A client that quits sends DISCONNECT. If the server receives nothing from a player for 3 seconds, it considers that the client crashed. In both cases, the other clients of the room receive PLAYER_LEFT. LEAVE_ROOM also sends PLAYER_LEFT, but the client stays in the lobby.
+
+A client in the lobby must send LIST_ROOMS at least every 5 seconds, otherwise the server forgets it. A room is closed as soon as nobody is in it.
 
 The server ignores packets that are too short or have an unknown opcode.
 
@@ -84,6 +94,25 @@ Entity:
 | `width`, `height` | u16 | Size in pixels |
 
 A client's own character is the PLAYER entity with its slot.
+
+## Room list
+
+The rooms that exist, answer to CONNECT_REQUEST, LIST_ROOMS and LEAVE_ROOM.
+
+| Field | Type | |
+|---|---|---|
+| `roomCount` | u8 | 8 max |
+| rooms | 3 bytes each | See below |
+
+Room:
+
+| Field | Type | |
+|---|---|---|
+| `id` | u8 | Id to send in JOIN_ROOM |
+| `players` | u8 | 0 to 4 |
+| `phase` | u8 | Same values as `phase` in [Snapshot](#snapshot). Only a WAITING room can be joined |
+
+Example: room 0 with 2 players waiting and room 1 with 4 players fighting gives `12 02 00 02 00 01 04 02`.
 
 ## Player died
 
