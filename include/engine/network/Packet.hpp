@@ -16,12 +16,16 @@
 #include <cstring>
 #include <type_traits>
 
-namespace smashPacket {
+namespace engine::net {
 
 constexpr size_t PACKET_ERROR = 84;
 constexpr size_t PACKET_SUCCESS = 0;
 
-// Opcodes and messages: protocol/Protocol.hpp
+// Sous le MTU (1500 octets) pour éviter la fragmentation IP. Même limite pour le client et le serveur.
+constexpr size_t MAX_PACKET_SIZE = 1400;
+
+// Les octets d'un datagramme et le client qui l'envoie / le reçoit.
+// Ce que contiennent les octets dépend du jeu (pour le Smash : protocol/Protocol.hpp).
 class Packet {
     public:
         Packet(int clientId = -1);

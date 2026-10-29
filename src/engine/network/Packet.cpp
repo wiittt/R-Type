@@ -5,21 +5,21 @@
 ** Packets
 */
 
-#include "protocol/Packet.hpp"
+#include "engine/network/Packet.hpp"
 
 // Constructor / destructor
-smashPacket::Packet::Packet(int clientId)
+engine::net::Packet::Packet(int clientId)
     : _clientId(clientId), _data(), _offset(0)
 {
 }
 
-smashPacket::Packet::Packet(int clientId, const std::vector<uint8_t> &data)
+engine::net::Packet::Packet(int clientId, const std::vector<uint8_t> &data)
     : _clientId(clientId), _data(data), _offset(0)
 {
 }
 
 // Functions
-void smashPacket::Packet::encodeAndPushString(const std::string &str)
+void engine::net::Packet::encodeAndPushString(const std::string &str)
 {
     uint32_t size = static_cast<uint32_t>(str.size());
 
@@ -29,7 +29,7 @@ void smashPacket::Packet::encodeAndPushString(const std::string &str)
     _data.insert(_data.end(), strBytes, strBytes + size); // strBytes est l'itérateur du début, puis on lit jusqu'à it + size
 }
 
-std::string smashPacket::Packet::decodeStr()
+std::string engine::net::Packet::decodeStr()
 {
     uint32_t strSize = decodeData<uint32_t>(); // On récup la size de la str pour le offset et la lecture jusqu'à it + size
 
@@ -43,35 +43,35 @@ std::string smashPacket::Packet::decodeStr()
 
 
 // getters
-int smashPacket::Packet::getClientId() const
+int engine::net::Packet::getClientId() const
 {
     return _clientId;
 }
 
-const std::vector<uint8_t> &smashPacket::Packet::getData() const
+const std::vector<uint8_t> &engine::net::Packet::getData() const
 {
     return _data;
 }
 
-size_t smashPacket::Packet::getOffset() const
+size_t engine::net::Packet::getOffset() const
 {
     return _offset;
 }
 
 // setter
-void smashPacket::Packet::setClientId(int clientId)
+void engine::net::Packet::setClientId(int clientId)
 {
     _clientId = clientId;
 }
 
 
 // resets
-void smashPacket::Packet::resetOffset()
+void engine::net::Packet::resetOffset()
 {
     _offset = 0;
 }
 
-void smashPacket::Packet::clear()
+void engine::net::Packet::clear()
 {
     _data.clear();
     _offset = 0;
