@@ -53,10 +53,14 @@ class SmashServer {
         static constexpr float PROJECTILE_KNOCKBACK_SCALE = 3.F;  // px/s more per % of the target
         static constexpr float SPECIAL_DURATION = 0.35F;          // s in SPECIAL_ATTACK after a shot
 
-        SmashServer(PacketsQueue<smashPacket::Packet> &packetsQueue, NetworkServer &network);
+        // roomQueue: packets the RoomManager gives to this room
+        // networkQueue: shared with NetworkServer, to send packets
+        SmashServer(PacketsQueue<smashPacket::Packet> &roomQueue, PacketsQueue<smashPacket::Packet> &networkQueue,
+            NetworkServer &network);
 
         void run();
         void stop();
+        smashPacket::MatchPhase getPhase() const; // safe from another thread
 
     private:
         // Received packets (HandlePackets.cpp)
@@ -97,10 +101,11 @@ class SmashServer {
 
         registry _registry; // only used by the game thread
 
-        PacketsQueue<smashPacket::Packet> &_packetsQueue;
+        PacketsQueue<smashPacket::Packet> &_roomQueue;
+        PacketsQueue<smashPacket::Packet> &_networkQueue;
         NetworkServer &_network;
         std::unordered_map<int, Player> _players; // key: clientId given by NetworkServer
-        smashPacket::MatchPhase _phase = smashPacket::MatchPhase::WAITING;
+        std::atomic<smashPacket::MatchPhase> _phase{smashPacket::MatchPhase::WAITING}; // read by the RoomManager
         std::atomic<bool> _running{true};
 };
 

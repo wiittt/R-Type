@@ -47,6 +47,19 @@ class RoomManager {
         void sendRoomList(int clientId);
         static void sendToRoom(Room &room, int clientId, smashPacket::OpCode opcode);
 
+        // Clients in the lobby and in the rooms (HandleClients.cpp)
+        void createRoom(int clientId);
+        void joinRoom(int clientId, uint8_t roomId);
+        void leaveRoom(int clientId);
+        void disconnect(int clientId);
+        void checkTimeouts();
+
+        // Rooms (RoomManager.cpp)
+        void removeEmptyRooms();
+        Room *findRoom(int roomId);
+        int findFreeRoomId() const; // -1: MAX_ROOMS reached
+        uint8_t countPlayers(uint8_t roomId) const;
+
         PacketsQueue<smashPacket::Packet> &_packetsQueue;
         NetworkServer &_network;
         std::vector<std::unique_ptr<Room>> _rooms;
