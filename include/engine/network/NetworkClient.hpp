@@ -11,41 +11,38 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "protocol/Packet.hpp"
-#include "protocol/Protocol.hpp"
+#include "engine/network/Packet.hpp"
 
-using smashPacket::OpCode;
-using smashPacket::Packet;
+namespace engine::net {
 
-// talks to the server in UDP with the protocol of docs/Protocol.md
+// talks to one server in UDP: the game only sends and reads Packets
 // no thread the game reads the received packets itself every frame
 class NetworkClient {
 public:
-    // same limit as the server
-    static constexpr std::size_t MAX_PACKET_SIZE = 1400;
-
     NetworkClient();
     ~NetworkClient();
+
+    NetworkClient(const NetworkClient &) = delete;
+    NetworkClient &operator=(const NetworkClient &) = delete;
 
     // find the server and open the socket false if it fails
     bool connect(const std::string &host, unsigned short port);
 
-    // messages of the protocol
-    void sendConnectRequest();
-    void sendReady();
-    void sendInput(uint8_t buttons);
-
-    // every packet arrived since the last call
-    std::vector<Packet> receiveAll();
-
-    // send DISCONNECT and close the socket
-    void disconnect();
-
-private:
+    // sends the packet to the server right away
     void send(const Packet &packet);
 
+    // every packet arrived from the server since the last call
+    std::vector<Packet> receiveAll();
+
+    // close the socket. The engine does not know the game's messages:
+    // to tell the server that we leave, the game sends its own message before
+    void close();
+
+private:
     asio::io_context _io;
     asio::ip::udp::socket _socket;
     asio::ip::udp::endpoint _server;
     bool _connected = false;
 };
+
+}
