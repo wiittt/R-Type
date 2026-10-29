@@ -56,3 +56,5 @@ class sparse_array {
 
         container_t _data;
 };
+
+#include "sparse_array.tpp"
