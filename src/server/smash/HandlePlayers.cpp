@@ -49,7 +49,6 @@ void SmashServer::removePlayer(int clientId, const char *reason)
     removeProjectiles(_players[clientId].entity);
     _registry.kill_entity(registry::entity_from_index(_players[clientId].entity));
     _players.erase(clientId);
-    _network.removeClient(clientId);
     std::cout << "Player " << slot + 1 << " " << reason << "\n";
 
     engine::net::Packet packet;

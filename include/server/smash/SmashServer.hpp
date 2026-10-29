@@ -24,9 +24,6 @@ class SmashServer {
     public:
         static constexpr uint8_t MAX_PLAYERS = 4;
         static constexpr std::chrono::seconds TIMEOUT{3}; // no packet for that long: the client crashed
-        // Given to the engine's NetworkServer: when its table is full, it forgets an address silent for that long.
-        // Must stay longer than TIMEOUT, or a player could be forgotten while still in the game.
-        static constexpr std::chrono::seconds NETWORK_IDLE_TIMEOUT{10};
 
         // Arena in px, the client window is 1280x720
         static constexpr vec2 STAGE_POS{240.F, 560.F};
@@ -55,10 +52,12 @@ class SmashServer {
         static constexpr float PROJECTILE_KNOCKBACK_SCALE = 3.F;  // px/s more per % of the target
         static constexpr float SPECIAL_DURATION = 0.35F;          // s in SPECIAL_ATTACK after a shot
 
-        explicit SmashServer(engine::net::NetworkServer &network);
+        // roomQueue: packets the RoomManager gives to this room. Answers go out through network.
+        SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network);
 
         void run();
         void stop();
+        smashPacket::MatchPhase getPhase() const; // safe from another thread
 
     private:
         // Received packets (HandlePackets.cpp)
@@ -99,9 +98,10 @@ class SmashServer {
 
         registry _registry; // only used by the game thread
 
-        engine::net::NetworkServer &_network; // every packet goes through it
+        engine::net::PacketsQueue<engine::net::Packet> &_roomQueue; // in: given by the RoomManager
+        engine::net::NetworkServer &_network; // out: every answer goes through it
         std::unordered_map<int, Player> _players; // key: clientId given by NetworkServer
-        smashPacket::MatchPhase _phase = smashPacket::MatchPhase::WAITING;
+        std::atomic<smashPacket::MatchPhase> _phase{smashPacket::MatchPhase::WAITING}; // read by the RoomManager
         std::atomic<bool> _running{true};
 };
 

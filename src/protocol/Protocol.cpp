@@ -71,3 +71,25 @@ smashPacket::Snapshot smashPacket::readSnapshot(engine::net::Packet &packet)
     }
     return snapshot;
 }
+
+void smashPacket::writeRoomList(engine::net::Packet &packet, const std::vector<RoomInfo> &rooms)
+{
+    packet.encodeAndPushData(static_cast<uint8_t>(rooms.size()));
+    for (const RoomInfo &room : rooms) {
+        packet.encodeAndPushData(room.id);
+        packet.encodeAndPushData(room.players);
+        packet.encodeAndPushData(room.phase);
+    }
+}
+
+std::vector<smashPacket::RoomInfo> smashPacket::readRoomList(engine::net::Packet &packet)
+{
+    std::vector<RoomInfo> rooms(packet.decodeData<uint8_t>());
+
+    for (RoomInfo &room : rooms) {
+        room.id = packet.decodeData<uint8_t>();
+        room.players = packet.decodeData<uint8_t>();
+        room.phase = packet.decodeData<MatchPhase>();
+    }
+    return rooms;
+}
