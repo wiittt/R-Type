@@ -59,39 +59,41 @@ class SmashServer {
         void stop();
 
     private:
-        // Received packets
+        // Received packets (HandlePackets.cpp)
         void handlePackets();
         void handlePacket(smashPacket::Packet &packet);
         void onConnect(int clientId);
 
-        // Sent packets
+        // Sent packets (SendPackets.cpp)
         void send(int clientId, smashPacket::OpCode opcode);
         void send(int clientId, smashPacket::OpCode opcode, uint8_t data);
         void sendToAll(smashPacket::Packet packet);
         void sendSnapshot();
 
-        // Players
+        // Players (HandlePlayers.cpp)
         int findFreeSlot() const; // -1: no free slot
+        uint8_t slotOf(std::size_t entity) const; // NO_SLOT: not a character
         void removePlayer(int clientId, const char *reason);
         void checkTimeouts();
 
-        // World (ECS)
+        // World (ECS) (HandleWorld.cpp)
         void spawnStage();
         std::size_t spawnCharacter(uint8_t slot);
         static vec2 spawnPoint(uint8_t slot);
         void applyInputs();
         void respawnFallenPlayers();
 
-        // Combat
+        // Basic attack and hits (HandleAttack.cpp)
         void startAttack(Player &player);
         void endAttack(Player &player);
         void updateCombat(float dt);
         void applyHits(Player &attacker);
         void hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft);
+
+        // Special attack (HandleSpecialAttack.cpp)
         void startSpecial(Player &player);
         void updateProjectiles();
         void removeProjectiles(std::size_t ownerEntity);
-        uint8_t slotOf(std::size_t entity) const; // NO_SLOT: not a character
 
         registry _registry; // only used by the game thread
 
