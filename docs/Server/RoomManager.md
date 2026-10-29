@@ -2,7 +2,7 @@
 
 The server runs several games at the same time, called **rooms**. `RoomManager` receives every packet: it handles the lobby itself (list, create, join, leave) and gives the game packets to the room of each client. Each room is a full `SmashServer` running on its own thread.
 
-For the messages themselves, see [Protocol](../Protocol/Protocol.md). For the socket layer, see [Network server](NetworkServer.md).
+For the messages themselves, see [Protocol](../Protocol/Protocol.md). For the socket layer, see [Engine network](../Network/Network.md).
 
 Code: [RoomManager.hpp](../../include/server/room/RoomManager.hpp), [Room.hpp](../../include/server/room/Room.hpp), [src/server/room/](../../src/server/room/)
 
@@ -10,10 +10,10 @@ Code: [RoomManager.hpp](../../include/server/room/RoomManager.hpp), [Room.hpp](.
 
 ```
                  ┌───────────────────────────┐
-  UDP :4242 ───► │ NetworkServer             │  thread 2
+  UDP :4242 ───► │ engine::net::NetworkServer│  thread 2
                  │ one socket for every room │
                  └─────┬───────────────▲─────┘
-           in-queue    │               │  out-queue
+        receiveAll()   │               │  send()
        (every packet)  ▼               │  (every answer)
                  ┌───────────────────────────┐
                  │ RoomManager               │  thread 3
@@ -26,13 +26,13 @@ Code: [RoomManager.hpp](../../include/server/room/RoomManager.hpp), [Room.hpp](.
               │ Smash  │ │ Smash  │ │ Smash  │   (one per room)
               │ Server │ │ Server │ │ Server │
               └────────┘ └────────┘ └────────┘
-                 rooms push their answers to the shared out-queue
+                 rooms send their answers with NetworkServer::send()
 ```
 
 | Thread | Runs | Owns |
 |---|---|---|
-| 1, main ([server.cpp](../../src/server/server.cpp)) | Waits for Ctrl+C, then stops everything | The shared `PacketsQueue` |
-| 2, network | `NetworkServer`: receives and sends datagrams | The socket, the address ↔ clientId table |
+| 1, main ([server.cpp](../../src/server/server.cpp)) | Waits for Ctrl+C, then stops everything | The `NetworkServer` and the `RoomManager` |
+| 2, network | The engine's `NetworkServer`: receives and sends datagrams | The socket, its queues, the address ↔ clientId table |
 | 3, room manager | `RoomManager::run()` | The list of rooms, the list of clients |
 | 4 and more | `SmashServer::run()` of one room | That room's world (ECS registry) and players |
 
@@ -79,7 +79,7 @@ std::unordered_map<int, Client> _clients; // key: clientId given by NetworkServe
 ```cpp
 struct Room {
     uint8_t id;
-    PacketsQueue<smashPacket::Packet> queue; // in: packets of its players
+    engine::net::PacketsQueue<engine::net::Packet> queue; // in: packets of its players
     SmashServer server;
     std::thread thread;
 };
@@ -92,20 +92,20 @@ std::vector<std::unique_ptr<Room>> _rooms;
 
 Rooms are stored as `unique_ptr` because the room thread uses the address of its `Room`. The vector can grow or erase elements without ever moving a room.
 
-Each room reads only its own `queue`, and pushes its answers to the shared out-queue. `SmashServer` takes both:
+Each room reads only its own `queue`, and sends its answers with `NetworkServer::send()`. `SmashServer` takes both:
 
 ```cpp
-SmashServer(PacketsQueue<Packet> &roomQueue,     // packets the manager gives to this room
-            PacketsQueue<Packet> &networkQueue,  // shared with NetworkServer, to send
-            NetworkServer &network);
+SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, // packets the manager gives to this room
+            engine::net::NetworkServer &network);                      // to send the answers
 ```
 
 ## Thread safety
 
 | Shared thing | Why it is safe |
 |---|---|
-| Shared in/out queue, room queues | `PacketsQueue` locks a mutex on every push and pop |
-| `NetworkServer::sendPendingPackets()` | Called by the manager and by every room. It only pops the out-queue (mutex) and posts the sends to the network thread |
+| `NetworkServer::receiveAll()` | Only called by the manager |
+| Room queues | `PacketsQueue` locks a mutex on every push and pop |
+| `NetworkServer::send()`, `sendPendingPackets()` | Called by the manager and by every room. They only push to or pop the out-queue (mutex) and post the sends to the network thread |
 | `SmashServer::getPhase()` | Read by the manager to refuse joins once a match started. `_phase` is a `std::atomic` |
 | `_rooms`, `_clients` | Only used by the manager thread |
 | Each room's world and players | Only used by that room's thread |
@@ -118,7 +118,7 @@ Three timeouts work together. They must stay in this order:
 |---|---|---|---|
 | `SmashServer::TIMEOUT` | 3 s | room | Removes a silent player from the game, sends PLAYER_LEFT |
 | `RoomManager::TIMEOUT` | 5 s | manager | Forgets a silent client (lobby or room) and calls `removeClient()` |
-| `NetworkServer::CLIENT_IDLE_TIMEOUT` | 10 s | network | When the address table is full, forgets addresses silent for that long |
+| `RoomManager::NETWORK_IDLE_TIMEOUT` | 10 s | network | Given to `NetworkServer`. When the address table is full, forgets addresses silent for that long |
 
 - Room < manager: the room notices first, so the log says "timed out" and the other players get PLAYER_LEFT.
 - Manager < network: the network layer never forgets an address the manager still uses.
@@ -129,7 +129,7 @@ Three timeouts work together. They must stay in this order:
 |---|---|---|
 | `RoomManager::MAX_ROOMS` | 8 | One thread per room |
 | `SmashServer::MAX_PLAYERS` | 4 | Per room |
-| `NetworkServer::MAX_CLIENTS` | 4 | Addresses for the **whole server**. Must be raised (for example to `MAX_ROOMS × MAX_PLAYERS`) to fill several rooms |
+| `RoomManager::MAX_CLIENTS` | 32 | `MAX_ROOMS × MAX_PLAYERS`. Given to `NetworkServer`: addresses kept for the **whole server**, lobby included |
 
 ## Manager loop
 

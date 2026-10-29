@@ -9,9 +9,8 @@
 #include "engine/ecs/systems.hpp"
 #include "engine/ecs/timer.hpp"
 
-SmashServer::SmashServer(PacketsQueue<smashPacket::Packet> &roomQueue, PacketsQueue<smashPacket::Packet> &networkQueue,
-    NetworkServer &network)
-    : _roomQueue(roomQueue), _networkQueue(networkQueue), _network(network)
+SmashServer::SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network)
+    : _roomQueue(roomQueue), _network(network)
 {
     register_components(_registry);
     register_physics_systems(_registry);

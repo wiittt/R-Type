@@ -2,7 +2,7 @@
 
 This document describes every message exchanged between the client and the server. It is meant to be enough to write a new client without reading the server code.
 
-Code: [Protocol.hpp](../../include/protocol/Protocol.hpp), [Protocol.cpp](../../src/protocol/Protocol.cpp), [Packet.hpp](../../include/protocol/Packet.hpp)
+Code: [Protocol.hpp](../../include/protocol/Protocol.hpp), [Protocol.cpp](../../src/protocol/Protocol.cpp), [Packet.hpp](../../include/engine/network/Packet.hpp)
 
 The words **MUST**, **SHOULD** and **MAY** are used as in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119): MUST is required, SHOULD is strongly recommended, MAY is optional.
 
@@ -533,7 +533,7 @@ The server never trusts what it receives:
 - A message with an unknown opcode is ignored.
 - Bytes after the end of a message are ignored.
 - Game messages (PLAYER_READY, PLAYER_INPUT) from a client that is not in a room are ignored.
-- The server keeps a limited number of client addresses (`NetworkServer::MAX_CLIENTS`). Datagrams from more addresses are dropped, so a flood of fake clients cannot fill the memory.
+- The server keeps a limited number of client addresses (32, `RoomManager::MAX_CLIENTS`). Datagrams from more addresses are dropped, so a flood of fake clients cannot fill the memory.
 - Counts are bounded: `roomCount` ≤ 8, `playerCount` ≤ 4, `entityCount` ≤ 64.
 
 A client SHOULD apply the same rules to what it receives:

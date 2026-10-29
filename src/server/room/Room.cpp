@@ -9,8 +9,8 @@
 #include <exception>
 #include <iostream>
 
-Room::Room(uint8_t roomId, PacketsQueue<smashPacket::Packet> &networkQueue, NetworkServer &network)
-    : id(roomId), server(queue, networkQueue, network)
+Room::Room(uint8_t roomId, engine::net::NetworkServer &network)
+    : id(roomId), server(queue, network)
 {
     thread = std::thread([this]() {
         try {

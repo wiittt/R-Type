@@ -25,7 +25,7 @@ void RoomManager::createRoom(int clientId)
         send(clientId, smashPacket::OpCode::CONNECT_REJECT);
         return;
     }
-    _rooms.push_back(std::make_unique<Room>(static_cast<uint8_t>(roomId), _packetsQueue, _network));
+    _rooms.push_back(std::make_unique<Room>(static_cast<uint8_t>(roomId), _network));
     std::cout << "Room " << roomId << " created\n";
     joinRoom(clientId, static_cast<uint8_t>(roomId));
 }

@@ -14,9 +14,9 @@
 
 void RoomManager::handlePackets()
 {
-    std::deque<smashPacket::Packet> packets = _packetsQueue.popAllInQueue();
+    std::deque<engine::net::Packet> packets = _network.receiveAll();
 
-    for (smashPacket::Packet &packet : packets) {
+    for (engine::net::Packet &packet : packets) {
         try {
             handlePacket(packet);
         } catch (const std::exception &) {
@@ -24,7 +24,7 @@ void RoomManager::handlePackets()
     }
 }
 
-void RoomManager::handlePacket(smashPacket::Packet &packet)
+void RoomManager::handlePacket(engine::net::Packet &packet)
 {
     int clientId = packet.getClientId();
     smashPacket::OpCode opcode = packet.decodeData<smashPacket::OpCode>();
@@ -66,16 +66,16 @@ void RoomManager::handlePacket(smashPacket::Packet &packet)
 
 void RoomManager::send(int clientId, smashPacket::OpCode opcode)
 {
-    smashPacket::Packet packet(clientId);
+    engine::net::Packet packet(clientId);
 
     packet.encodeAndPushData(opcode);
-    _packetsQueue.pushToOutQueue(packet);
+    _network.send(packet);
 }
 
 void RoomManager::sendRoomList(int clientId)
 {
     std::vector<smashPacket::RoomInfo> rooms;
-    smashPacket::Packet packet(clientId);
+    engine::net::Packet packet(clientId);
 
     for (const auto &room : _rooms) {
         smashPacket::RoomInfo info;
@@ -87,13 +87,13 @@ void RoomManager::sendRoomList(int clientId)
     }
     packet.encodeAndPushData(smashPacket::OpCode::ROOM_LIST);
     smashPacket::writeRoomList(packet, rooms);
-    _packetsQueue.pushToOutQueue(packet);
+    _network.send(packet);
 }
 
 // A packet made by the manager, as if the client had sent it to the room
 void RoomManager::sendToRoom(Room &room, int clientId, smashPacket::OpCode opcode)
 {
-    smashPacket::Packet packet(clientId);
+    engine::net::Packet packet(clientId);
 
     packet.encodeAndPushData(opcode);
     room.queue.pushToInQueue(packet);

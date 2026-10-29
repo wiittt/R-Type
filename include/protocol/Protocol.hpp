@@ -10,7 +10,7 @@
 
 #include <cstdint>
 #include <vector>
-#include "protocol/Packet.hpp"
+#include "engine/network/Packet.hpp"
 
 // docs/Protocol.md
 // Every packet is an OpCode (1 byte) followed by its data.
@@ -93,12 +93,12 @@ struct RoomInfo {
 };
 
 // Data after the SNAPSHOT opcode. readSnapshot throws if the packet is too short.
-void writeSnapshot(Packet &packet, const Snapshot &snapshot);
-Snapshot readSnapshot(Packet &packet);
+void writeSnapshot(engine::net::Packet &packet, const Snapshot &snapshot);
+Snapshot readSnapshot(engine::net::Packet &packet);
 
 // Data after the ROOM_LIST opcode. readRoomList throws if the packet is too short.
-void writeRoomList(Packet &packet, const std::vector<RoomInfo> &rooms);
-std::vector<RoomInfo> readRoomList(Packet &packet);
+void writeRoomList(engine::net::Packet &packet, const std::vector<RoomInfo> &rooms);
+std::vector<RoomInfo> readRoomList(engine::net::Packet &packet);
 
 }
 

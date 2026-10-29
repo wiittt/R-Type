@@ -10,13 +10,13 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
 #include <vector>
+#include "engine/network/NetworkServer.hpp"
 #include "protocol/Protocol.hpp"
-#include "server/NetworkServer.hpp"
-#include "server/PacketsQueue.hpp"
 #include "server/room/Room.hpp"
 
 // Receives every packet: answers the lobby opcodes itself and gives the others to the room of the client.
@@ -24,10 +24,16 @@
 class RoomManager {
     public:
         static constexpr uint8_t MAX_ROOMS = 8; // one thread each
-        // Above SmashServer::TIMEOUT so the room notices first, under NetworkServer::CLIENT_IDLE_TIMEOUT
+        // Above SmashServer::TIMEOUT so the room notices first, under NETWORK_IDLE_TIMEOUT
         static constexpr std::chrono::seconds TIMEOUT{5};
 
-        RoomManager(PacketsQueue<smashPacket::Packet> &packetsQueue, NetworkServer &network);
+        // Given to the engine's NetworkServer: addresses it keeps, lobby included
+        static constexpr std::size_t MAX_CLIENTS = MAX_ROOMS * SmashServer::MAX_PLAYERS;
+        // Given to the engine's NetworkServer: when its table is full, it forgets an address silent for that long.
+        // Must stay longer than TIMEOUT, or a client could be forgotten while the manager still uses it.
+        static constexpr std::chrono::seconds NETWORK_IDLE_TIMEOUT{10};
+
+        explicit RoomManager(engine::net::NetworkServer &network);
 
         void run();
         void stop();
@@ -40,7 +46,7 @@ class RoomManager {
 
         // Received packets (RoomPackets.cpp)
         void handlePackets();
-        void handlePacket(smashPacket::Packet &packet);
+        void handlePacket(engine::net::Packet &packet);
 
         // Sent packets (RoomPackets.cpp)
         void send(int clientId, smashPacket::OpCode opcode);
@@ -60,8 +66,7 @@ class RoomManager {
         int findFreeRoomId() const; // -1: MAX_ROOMS reached
         uint8_t countPlayers(uint8_t roomId) const;
 
-        PacketsQueue<smashPacket::Packet> &_packetsQueue;
-        NetworkServer &_network;
+        engine::net::NetworkServer &_network; // every packet comes in and goes out through it
         std::vector<std::unique_ptr<Room>> _rooms;
         std::unordered_map<int, Client> _clients; // key: clientId given by NetworkServer
         std::atomic<bool> _running{true};

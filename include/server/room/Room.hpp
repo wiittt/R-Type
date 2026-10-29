@@ -10,18 +10,18 @@
 
 #include <cstdint>
 #include <thread>
-#include "protocol/Packet.hpp"
-#include "server/NetworkServer.hpp"
-#include "server/PacketsQueue.hpp"
+#include "engine/network/NetworkServer.hpp"
+#include "engine/network/Packet.hpp"
+#include "engine/network/PacketsQueue.hpp"
 #include "server/smash/SmashServer.hpp"
 
 // One game instance, with its own thread
 struct Room {
-    Room(uint8_t id, PacketsQueue<smashPacket::Packet> &networkQueue, NetworkServer &network);
+    Room(uint8_t id, engine::net::NetworkServer &network);
     ~Room(); // stops the game and waits for its thread
 
     uint8_t id;
-    PacketsQueue<smashPacket::Packet> queue; // in: packets of its players
+    engine::net::PacketsQueue<engine::net::Packet> queue; // in: packets of its players
     SmashServer server;
     std::thread thread;
 };

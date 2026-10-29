@@ -6,13 +6,14 @@
 */
 
 // asio must be included before SFML on Windows
-#include "client/NetworkClient.hpp"
+#include "engine/network/NetworkClient.hpp"
 
 #include <SFML/Graphics.hpp>
 #include <iostream>
 #include <optional>
 #include <string>
 #include <vector>
+#include "client/ClientMessages.hpp"
 #include "client/Hud.hpp"
 #include "client/SpriteRenderer.hpp"
 #include "client/client.hpp"
@@ -150,7 +151,7 @@ int main(int ac, char **av)
     if (ac >= 3)
         port = static_cast<unsigned short>(std::stoi(av[2]));
 
-    NetworkClient network;
+    engine::net::NetworkClient network;
     if (!network.connect(host, port))
         return 1;
 
@@ -173,7 +174,7 @@ int main(int ac, char **av)
     std::optional<Snapshot> snapshot;
 
     sf::Clock retryClock;
-    network.sendConnectRequest();
+    sendConnectRequest(network);
 
     while (window.isOpen()) {
         while (const auto event = window.pollEvent()) {
@@ -211,20 +212,20 @@ int main(int ac, char **av)
         // no lobby screen: the player is ready as soon as he is in the lobby
         bool inLobby = snapshot && snapshot->phase == MatchPhase::WAITING;
         if (connection == ConnectionState::CONNECTED && inLobby && !ready) {
-            network.sendReady();
+            sendReady(network);
             ready = true;
         }
 
         // UDP can lose the request: send it again until the server answers
         if (connection == ConnectionState::CONNECTING
             && retryClock.getElapsedTime().asSeconds() > CONNECT_RETRY_DELAY) {
-            network.sendConnectRequest();
+            sendConnectRequest(network);
             retryClock.restart();
         }
 
         // every frame, also tells the server that we are still here
         if (connection == ConnectionState::CONNECTED)
-            network.sendInput(readButtons(window.hasFocus()));
+            sendInput(network, readButtons(window.hasFocus()));
 
         window.clear(sf::Color(20, 20, 40));
         if (connection == ConnectionState::CONNECTING) {
@@ -242,6 +243,7 @@ int main(int ac, char **av)
         window.display();
     }
 
-    network.disconnect();
+    sendDisconnect(network);
+    network.close();
     return 0;
 }

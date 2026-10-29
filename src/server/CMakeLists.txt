@@ -2,7 +2,6 @@ set(TARGET_SERVER r-type_server)
 
 set(SRC_SERVER
     ${PROJECT_SOURCE_DIR}/src/server/server.cpp
-    ${PROJECT_SOURCE_DIR}/src/server/networkServer.cpp
     ${PROJECT_SOURCE_DIR}/src/server/room/Room.cpp
     ${PROJECT_SOURCE_DIR}/src/server/room/RoomManager.cpp
     ${PROJECT_SOURCE_DIR}/src/server/room/RoomPackets.cpp
@@ -27,15 +26,10 @@ set_target_properties(${TARGET_SERVER}
 
 target_include_directories(${TARGET_SERVER} PRIVATE ${PROJECT_SOURCE_DIR}/include)
 
+# The network goes through engine_network: no direct Asio here
 target_link_libraries(${TARGET_SERVER} PRIVATE
     smash_protocol
     engine_ecs
-    asio::asio
+    engine_network
     Threads::Threads
 )
-
-# Windows: needed by Asio
-if(WIN32)
-    target_compile_definitions(${TARGET_SERVER} PRIVATE _WIN32_WINNT=0x0A00)
-    target_link_libraries(${TARGET_SERVER} PRIVATE ws2_32 mswsock)
-endif()

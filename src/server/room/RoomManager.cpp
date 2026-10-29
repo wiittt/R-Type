@@ -9,8 +9,8 @@
 #include <iostream>
 #include <thread>
 
-RoomManager::RoomManager(PacketsQueue<smashPacket::Packet> &packetsQueue, NetworkServer &network)
-    : _packetsQueue(packetsQueue), _network(network)
+RoomManager::RoomManager(engine::net::NetworkServer &network)
+    : _network(network)
 {
 }
 

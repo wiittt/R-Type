@@ -16,9 +16,8 @@
 #include "components/components.hpp"
 #include "engine/ecs/registry.hpp"
 #include "engine/math/vec2.hpp"
+#include "engine/network/NetworkServer.hpp"
 #include "protocol/Protocol.hpp"
-#include "server/NetworkServer.hpp"
-#include "server/PacketsQueue.hpp"
 #include "server/smash/Player.hpp"
 
 class SmashServer {
@@ -53,10 +52,8 @@ class SmashServer {
         static constexpr float PROJECTILE_KNOCKBACK_SCALE = 3.F;  // px/s more per % of the target
         static constexpr float SPECIAL_DURATION = 0.35F;          // s in SPECIAL_ATTACK after a shot
 
-        // roomQueue: packets the RoomManager gives to this room
-        // networkQueue: shared with NetworkServer, to send packets
-        SmashServer(PacketsQueue<smashPacket::Packet> &roomQueue, PacketsQueue<smashPacket::Packet> &networkQueue,
-            NetworkServer &network);
+        // roomQueue: packets the RoomManager gives to this room. Answers go out through network.
+        SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network);
 
         void run();
         void stop();
@@ -65,13 +62,13 @@ class SmashServer {
     private:
         // Received packets (HandlePackets.cpp)
         void handlePackets();
-        void handlePacket(smashPacket::Packet &packet);
+        void handlePacket(engine::net::Packet &packet);
         void onConnect(int clientId);
 
         // Sent packets (SendPackets.cpp)
         void send(int clientId, smashPacket::OpCode opcode);
         void send(int clientId, smashPacket::OpCode opcode, uint8_t data);
-        void sendToAll(smashPacket::Packet packet);
+        void sendToAll(engine::net::Packet packet);
         void sendSnapshot();
 
         // Players (HandlePlayers.cpp)
@@ -101,9 +98,8 @@ class SmashServer {
 
         registry _registry; // only used by the game thread
 
-        PacketsQueue<smashPacket::Packet> &_roomQueue;
-        PacketsQueue<smashPacket::Packet> &_networkQueue;
-        NetworkServer &_network;
+        engine::net::PacketsQueue<engine::net::Packet> &_roomQueue; // in: given by the RoomManager
+        engine::net::NetworkServer &_network; // out: every answer goes through it
         std::unordered_map<int, Player> _players; // key: clientId given by NetworkServer
         std::atomic<smashPacket::MatchPhase> _phase{smashPacket::MatchPhase::WAITING}; // read by the RoomManager
         std::atomic<bool> _running{true};
