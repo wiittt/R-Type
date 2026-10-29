@@ -8,7 +8,7 @@
 #include "protocol/Protocol.hpp"
 #include <algorithm>
 
-void smashPacket::writeSnapshot(Packet &packet, const Snapshot &snapshot)
+void smashPacket::writeSnapshot(engine::net::Packet &packet, const Snapshot &snapshot)
 {
     // More than MAX_ENTITIES wouldn't fit in one UDP packet
     uint8_t entityCount = static_cast<uint8_t>(std::min<std::size_t>(snapshot.entities.size(), MAX_ENTITIES));
@@ -41,7 +41,7 @@ void smashPacket::writeSnapshot(Packet &packet, const Snapshot &snapshot)
     }
 }
 
-smashPacket::Snapshot smashPacket::readSnapshot(Packet &packet)
+smashPacket::Snapshot smashPacket::readSnapshot(engine::net::Packet &packet)
 {
     Snapshot snapshot;
 
