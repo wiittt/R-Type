@@ -14,7 +14,7 @@
 
 void SmashServer::handlePackets()
 {
-    std::deque<smashPacket::Packet> packets = _packetsQueue.popAllInQueue();
+    std::deque<smashPacket::Packet> packets = _roomQueue.popAllInQueue();
 
     for (smashPacket::Packet &packet : packets) {
         try {
@@ -66,8 +66,6 @@ void SmashServer::onConnect(int clientId)
     int slot = findFreeSlot();
     if (slot == -1 || _phase != smashPacket::MatchPhase::WAITING) {
         send(clientId, smashPacket::OpCode::CONNECT_REJECT);
-        _network.sendPendingPackets();
-        _network.removeClient(clientId);
         return;
     }
     Player player;

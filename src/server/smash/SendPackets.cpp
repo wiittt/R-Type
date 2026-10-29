@@ -16,7 +16,7 @@ void SmashServer::send(int clientId, smashPacket::OpCode opcode)
     smashPacket::Packet packet(clientId);
 
     packet.encodeAndPushData(opcode);
-    _packetsQueue.pushToOutQueue(packet);
+    _networkQueue.pushToOutQueue(packet);
 }
 
 void SmashServer::send(int clientId, smashPacket::OpCode opcode, uint8_t data)
@@ -25,14 +25,14 @@ void SmashServer::send(int clientId, smashPacket::OpCode opcode, uint8_t data)
 
     packet.encodeAndPushData(opcode);
     packet.encodeAndPushData(data);
-    _packetsQueue.pushToOutQueue(packet);
+    _networkQueue.pushToOutQueue(packet);
 }
 
 void SmashServer::sendToAll(smashPacket::Packet packet)
 {
     for (const auto &entry : _players) {
         packet.setClientId(entry.first);
-        _packetsQueue.pushToOutQueue(packet);
+        _networkQueue.pushToOutQueue(packet);
     }
 }
 

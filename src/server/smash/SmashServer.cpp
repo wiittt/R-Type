@@ -9,8 +9,9 @@
 #include "engine/ecs/systems.hpp"
 #include "engine/ecs/timer.hpp"
 
-SmashServer::SmashServer(PacketsQueue<smashPacket::Packet> &packetsQueue, NetworkServer &network)
-    : _packetsQueue(packetsQueue), _network(network)
+SmashServer::SmashServer(PacketsQueue<smashPacket::Packet> &roomQueue, PacketsQueue<smashPacket::Packet> &networkQueue,
+    NetworkServer &network)
+    : _roomQueue(roomQueue), _networkQueue(networkQueue), _network(network)
 {
     register_components(_registry);
     register_physics_systems(_registry);
@@ -44,4 +45,9 @@ void SmashServer::run()
 void SmashServer::stop()
 {
     _running = false;
+}
+
+smashPacket::MatchPhase SmashServer::getPhase() const
+{
+    return _phase;
 }
