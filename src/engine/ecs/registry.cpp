@@ -69,10 +69,12 @@ void registry::kill_entity_later(entity_t const &ent) {
 }
 
 void registry::apply_commands() {
-    for (auto &command : _command_list) {
+    auto pending = std::move(_command_list);
+
+    _command_list.clear();
+    for (auto &command : pending) {
         command(*this);
     }
-    _command_list.clear();
 }
 
 void registry::run_systems(float delta) {

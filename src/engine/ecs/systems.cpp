@@ -135,7 +135,9 @@ void lifetime_system(registry &registry, sparse_array<component::lifetime> &life
         life.live_time -= registry.dt();
         if (life.live_time <= 0.F) {
             registry.kill_entity_later(registry::entity_from_index(idx));
+            continue;
         }
+        life.live_time -= registry.dt();
     }
 }
 
