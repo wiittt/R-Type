@@ -4,6 +4,12 @@ set(SRC_SERVER
     ${PROJECT_SOURCE_DIR}/src/server/server.cpp
     ${PROJECT_SOURCE_DIR}/src/server/networkServer.cpp
     ${PROJECT_SOURCE_DIR}/src/server/smash/SmashServer.cpp
+    ${PROJECT_SOURCE_DIR}/src/server/smash/HandlePackets.cpp
+    ${PROJECT_SOURCE_DIR}/src/server/smash/SendPackets.cpp
+    ${PROJECT_SOURCE_DIR}/src/server/smash/HandlePlayers.cpp
+    ${PROJECT_SOURCE_DIR}/src/server/smash/HandleWorld.cpp
+    ${PROJECT_SOURCE_DIR}/src/server/smash/HandleAttack.cpp
+    ${PROJECT_SOURCE_DIR}/src/server/smash/HandleSpecialAttack.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/ecs/systems.cpp
 )
 
