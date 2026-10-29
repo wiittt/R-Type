@@ -35,6 +35,9 @@ enum class OpCode : uint8_t {
 
     // 0x30 to 0x3F : World synchronization
     SNAPSHOT = 0x30,
+
+    // 0x40 to 0x4F : Game events
+    PLAYER_DIED = 0x40,
 };
 
 // PLAYER_INPUT: one bit per button held down

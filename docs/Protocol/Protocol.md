@@ -18,6 +18,7 @@ Code: [include/protocol/Protocol.hpp](../include/protocol/Protocol.hpp)
 | `0x10` | PLAYER_READY | client → server | none |
 | `0x20` | PLAYER_INPUT | client → server | `buttons` u8 |
 | `0x30` | SNAPSHOT | server → client | see [Snapshot](#snapshot) |
+| `0x40` | PLAYER_DIED | server → client | see [Player died](#player-died) |
 
 ## How a game goes
 
@@ -27,7 +28,8 @@ Code: [include/protocol/Protocol.hpp](../include/protocol/Protocol.hpp)
 2. In the lobby, the player presses a key to send PLAYER_READY. The match starts when at least 2 players are connected and all of them are ready.
 3. During the game, the client sends PLAYER_INPUT every frame with the buttons currently held.
 4. The server sends a SNAPSHOT to every client 60 times per second.
-5. A client that quits sends DISCONNECT. If the server receives nothing from a client for 3 seconds, it considers that the client crashed. In both cases, the other clients receive PLAYER_LEFT.
+5. When a player is knocked out of the arena, every client receives PLAYER_DIED.
+6. A client that quits sends DISCONNECT. If the server receives nothing from a client for 3 seconds, it considers that the client crashed. In both cases, the other clients receive PLAYER_LEFT.
 
 The server ignores packets that are too short or have an unknown opcode.
 
@@ -82,3 +84,17 @@ Entity:
 | `width`, `height` | u16 | Size in pixels |
 
 A client's own character is the PLAYER entity with its slot.
+
+## Player died
+
+Sent to every client when a player leaves the arena (ring-out). The client can use it for a KO effect and sound.
+
+| Field | Type | |
+|---|---|---|
+| `slot` | u8 | Slot of the player who died |
+| `killer` | u8 | Slot of the last player who hit them, `0xFF` if none (self-destruct) |
+| `livesLeft` | u8 | Lives left in this round, 0 means the player is out until the next round |
+
+Example: player 2 (slot 1) knocked out by player 1 (slot 0) with 2 lives left gives `40 01 00 02`.
+
+This is a one-off event. If it is lost, the next SNAPSHOT still carries the correct `lives`, so the client must not rely on PLAYER_DIED to update the HUD.
