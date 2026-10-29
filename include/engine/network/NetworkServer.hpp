@@ -13,12 +13,15 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <thread>
 #include <unordered_map>
 #include <vector>
-#include "protocol/Packet.hpp"
-#include "PacketsQueue.hpp"
+#include "engine/network/Packet.hpp"
+#include "engine/network/PacketsQueue.hpp"
+
+namespace engine::net {
 
 // Compteurs simples pour le profiling / Lagometer
 struct NetworkStats {
@@ -29,20 +32,16 @@ struct NetworkStats {
     uint64_t packetsDropped = 0;
 };
 
+// Serveur UDP : le jeu ne touche jamais un socket, il lit et envoie seulement des Packets.
+// Un Packet reçu porte le clientId de l'expéditeur, un Packet envoyé celui du destinataire.
 class NetworkServer {
     public:
-        // Sous le MTU pour éviter la fragmentation IP
-        static constexpr std::size_t MAX_PACKET_SIZE = 1400;
         static constexpr std::size_t MIN_PACKET_SIZE = 1;
 
-        // Limite le nombre d'endpoints distincts retenus (protection mémoire / flood)
-        static constexpr std::size_t MAX_CLIENTS = 4;
-
-        // Table pleine : une adresse muette depuis ce délai est oubliée pour faire de la place.
-        // Doit rester supérieur au timeout du jeu (SmashServer::TIMEOUT) pour ne jamais oublier un joueur.
-        static constexpr std::chrono::seconds CLIENT_IDLE_TIMEOUT{10};
-
-        NetworkServer(uint16_t port, PacketsQueue<smashPacket::Packet> &packetsQueue);
+        // maxClients : nombre d'adresses distinctes retenues (protection mémoire / flood)
+        // idleTimeout : table pleine, une adresse muette depuis ce délai est oubliée pour faire de la place.
+        // Doit rester supérieur au timeout du jeu pour ne jamais oublier un joueur.
+        NetworkServer(uint16_t port, std::size_t maxClients, std::chrono::seconds idleTimeout);
         ~NetworkServer();
 
         NetworkServer(const NetworkServer &) = delete;
@@ -51,7 +50,14 @@ class NetworkServer {
         void start();
         void stop();
 
-        // À appeler depuis le thread de jeu : récupère la out-queue et envoie
+        // À appeler depuis le thread de jeu : tous les paquets reçus depuis le dernier appel
+        std::deque<Packet> receiveAll();
+
+        // À appeler depuis le thread de jeu : met le paquet en attente pour packet.getClientId()
+        // Il part au prochain sendPendingPackets()
+        void send(const Packet &packet);
+
+        // À appeler depuis le thread de jeu : envoie tous les paquets en attente
         void sendPendingPackets();
 
         // À appeler depuis le thread de jeu quand un client se déconnecte / timeout
@@ -83,9 +89,11 @@ class NetworkServer {
         std::map<asio::ip::udp::endpoint, ClientEntry> _endpointToId;
         std::unordered_map<int, asio::ip::udp::endpoint> _idToEndpoint;
         int _nextClientId = 0;
+        std::size_t _maxClients;
+        std::chrono::seconds _idleTimeout;
 
-        // Packet.hpp
-        PacketsQueue<smashPacket::Packet> &_packetsQueue;
+        // In-queue : thread réseau -> thread de jeu. Out-queue : thread de jeu -> thread réseau
+        PacketsQueue<Packet> _packetsQueue;
         std::thread _networkThread;
         std::atomic<bool> _running{false};
 
@@ -95,5 +103,7 @@ class NetworkServer {
         std::atomic<uint64_t> _bytesOut{0};
         std::atomic<uint64_t> _packetsDropped{0};
 };
+
+}
 
 #endif /* !NETWORKSERVER_HPP_ */

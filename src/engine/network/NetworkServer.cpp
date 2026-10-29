@@ -5,16 +5,18 @@
 ** NetworkServer
 */
 
-#include "server/NetworkServer.hpp"
+#include "engine/network/NetworkServer.hpp"
 #include <deque>
 #include <iostream>
 #include <memory>
 
+namespace engine::net {
+
 // Cycle de vie
 
-NetworkServer::NetworkServer(uint16_t port, PacketsQueue<smashPacket::Packet> &packetsQueue)
+NetworkServer::NetworkServer(uint16_t port, std::size_t maxClients, std::chrono::seconds idleTimeout)
     : _socket(_ioContext, asio::ip::udp::endpoint(asio::ip::udp::v4(), port)),
-      _packetsQueue(packetsQueue)
+      _maxClients(maxClients), _idleTimeout(idleTimeout)
 {
     // Peut lever une exception si le port est déjà utilisé : à catch dans le main.
 }
@@ -96,7 +98,7 @@ void NetworkServer::handleReceive(const asio::error_code &ec, std::size_t bytesR
             } else {
                 std::vector<uint8_t> data(_recvBuffer.begin(), _recvBuffer.begin() + bytesRecvd);
 
-                _packetsQueue.pushToInQueue(smashPacket::Packet(clientId, data));
+                _packetsQueue.pushToInQueue(Packet(clientId, data));
                 _packetsIn++;
                 _bytesIn += bytesRecvd;
             }
@@ -120,9 +122,9 @@ int NetworkServer::getOrCreateClientId(const asio::ip::udp::endpoint &endpoint)
         it->second.lastSeen = now;
         return it->second.id;
     }
-    if (_endpointToId.size() >= MAX_CLIENTS)
+    if (_endpointToId.size() >= _maxClients)
         forgetIdleClients(now);
-    if (_endpointToId.size() >= MAX_CLIENTS)
+    if (_endpointToId.size() >= _maxClients)
         return -1;
 
     int clientId = _nextClientId++;
@@ -136,7 +138,7 @@ int NetworkServer::getOrCreateClientId(const asio::ip::udp::endpoint &endpoint)
 void NetworkServer::forgetIdleClients(std::chrono::steady_clock::time_point now)
 {
     for (auto it = _endpointToId.begin(); it != _endpointToId.end();) {
-        if (now - it->second.lastSeen > CLIENT_IDLE_TIMEOUT) {
+        if (now - it->second.lastSeen > _idleTimeout) {
             _idToEndpoint.erase(it->second.id);
             it = _endpointToId.erase(it);
         } else
@@ -156,6 +158,18 @@ void NetworkServer::removeClient(int clientId)
     });
 }
 
+// Échanges avec le thread de jeu
+
+std::deque<Packet> NetworkServer::receiveAll()
+{
+    return _packetsQueue.popAllInQueue();
+}
+
+void NetworkServer::send(const Packet &packet)
+{
+    _packetsQueue.pushToOutQueue(packet);
+}
+
 // Envoi (appelé depuis le thread de jeu)
 
 void NetworkServer::sendPendingPackets()
@@ -163,7 +177,7 @@ void NetworkServer::sendPendingPackets()
     if (!_running)
         return;
 
-    std::deque<smashPacket::Packet> outgoing = _packetsQueue.popAllOutQueue();
+    std::deque<Packet> outgoing = _packetsQueue.popAllOutQueue();
 
     for (const auto &packet : outgoing) {
         const std::vector<uint8_t> &bytes = packet.getData();
@@ -206,4 +220,6 @@ NetworkStats NetworkServer::getStats() const
         _bytesIn.load(), _bytesOut.load(),
         _packetsDropped.load()
     };
+}
+
 }
