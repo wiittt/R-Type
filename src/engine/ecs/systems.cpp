@@ -9,12 +9,14 @@
 #include <cstddef>
 #include <optional>
 #include <utility>
+#include "engine/config/config_loader.hpp"
 #include "engine/ecs/sparse_array.hpp"
 #include "components/components.hpp"
 #include "engine/ecs/zipper_iterator.hpp"
 #include "engine/ecs/registry.hpp"
 #include "engine/ecs/systems.hpp"
 #include "engine/physics/aabb.hpp"
+#include "engine/physics/physics_config.hpp"
 
 namespace {
     //? Rectangle monde du corps physique d'une entité.
@@ -76,9 +78,11 @@ void gravity_system(registry &reg,
     sparse_array<component::velocity> &velocities,
     sparse_array<component::gravity_scale> const &scales)
 {
+    auto const &cfg = reg.get_resource<physics_config>();
+
     for (auto &&[vel, grav] : zipper(velocities, scales)) {
-        vel.v.y += component::GRAVITY * grav.scale * reg.dt();
-        vel.v.y = std::min(vel.v.y, component::MAX_FALL_SPEED);
+        vel.v.y += cfg.gravity * grav.scale * reg.dt();
+        vel.v.y = std::min(vel.v.y, cfg.max_fall_speed);
     }
 }
 
@@ -135,9 +139,7 @@ void lifetime_system(registry &registry, sparse_array<component::lifetime> &life
         life.live_time -= registry.dt();
         if (life.live_time <= 0.F) {
             registry.kill_entity_later(registry::entity_from_index(idx));
-            continue;
         }
-        life.live_time -= registry.dt();
     }
 }
 
@@ -190,6 +192,9 @@ void register_components(registry &reg)
 
 void register_physics_systems(registry &reg)
 {
+    if (!reg.has_resource<physics_config>()) {
+        reg.set_resource<physics_config>();
+    }
     reg.add_system<component::input_actions, component::move_stats, component::state,
         component::grounded, component::velocity>(input_system);
     reg.add_system<component::velocity, component::gravity_scale>(gravity_system);
@@ -199,4 +204,5 @@ void register_physics_systems(registry &reg)
     reg.add_system<component::lifetime>(lifetime_system);
     reg.add_system<component::position, component::hit_box, component::collider,
         component::owner, component::touches>(hit_report_system);
+
 }
