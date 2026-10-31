@@ -16,6 +16,8 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
+#include "resources.hpp"
 #include "sparse_array.hpp"
 
 class entity_t {
@@ -94,7 +96,7 @@ class registry {
 
         template <typename Component>
         void remove_component_later(entity_t const &from) {
-            _command_list.emplace_back([from](registry &reg) {
+            _command_list.emplace_back([from](registry &reg) -> auto {
                 if (!reg.is_alive(from)) {
                     return;
                 }
@@ -121,10 +123,30 @@ class registry {
         [[nodiscard]] auto dt() const -> float;
         [[nodiscard]] auto alpha() const -> float;
 
+        template <typename T, typename... Args>
+        auto set_resource(Args &&...args) -> T & {
+            return _resources.set_resource<T>(std::forward<Args>(args)...);
+        }
+
+        template <typename T>
+        auto get_resource() -> T & {
+            return _resources.get_resource<T>();
+        }
+
+        template <typename T>
+        [[nodiscard]] auto has_resource() const -> bool {
+            return _resources.has_resource<T>();
+        }
+
+        template <typename T>
+        void remove_resource() {
+            _resources.remove_resource<T>();
+        }
+
     private:
         template <class... Components, typename Function>
         static auto make_system(Function &&func) -> std::function<void(registry &)> {
-            return [func = std::forward<Function>(func)](registry &reg) mutable {
+            return [func = std::forward<Function>(func)](registry &reg) mutable -> auto {
                 func(reg, reg.get_components<Components>()...);
             };
         }
@@ -157,4 +179,5 @@ class registry {
         std::vector<std::function<void(registry &)>> _command_list;
         float _dt = 0.F;
         float _alpha = 0.F;
+        resources _resources;
 };

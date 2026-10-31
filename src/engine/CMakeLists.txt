@@ -2,7 +2,6 @@
 # to the final binary. The headers remain exposed to clients through the PUBLIC include dir.
 add_library(engine_ecs STATIC
     ${PROJECT_SOURCE_DIR}/src/engine/ecs/registry.cpp
-    ${PROJECT_SOURCE_DIR}/src/engine/ecs/sparse_array.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/ecs/timer.cpp
 )
 add_library(smash::engine_ecs ALIAS engine_ecs)

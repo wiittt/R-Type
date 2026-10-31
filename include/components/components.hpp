@@ -18,8 +18,6 @@
     //? axe Y vers le bas. Vitesse en px/s, accélération en px/s², temps en s.
     namespace component {
 
-        constexpr float GRAVITY        = 2000.F; // px/s², vers le bas (+y)
-        constexpr float MAX_FALL_SPEED = 3000.F; // px/s, vitesse de chute max
         constexpr float DEFAULT_RUN_SPEED  = 400.F; // px/s
         constexpr float DEFAULT_JUMP_SPEED = 900.F; // px/s, impulsion vers le haut
 
@@ -38,7 +36,7 @@
         struct solid         {};                         // marqueur : bloque de tous les côtés
         struct one_way       {};                         // marqueur : bloque seulement par le haut
 
-        //? Combat
+        //? Combatmkd
         struct hit_box {
             vec2  size;
             vec2  offset;

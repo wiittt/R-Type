@@ -5,12 +5,12 @@
 ** sparse_array template implementation
 */
 
-#include "engine/ecs/sparse_array.hpp"
-#include "components/components.hpp"
+#pragma once
+
+#include "sparse_array.hpp"
 
 #include <memory>
 #include <utility>
-
 
 template <typename Component>
 auto sparse_array<Component>::operator[](size_type idx) -> reference_type {
@@ -102,21 +102,3 @@ void sparse_array<Component>::resize_vec(size_type pos) {
         _data.resize(pos + 1);
     }
 }
-
-template class sparse_array<component::position>;
-template class sparse_array<component::velocity>;
-template class sparse_array<component::gravity_scale>;
-template class sparse_array<component::grounded>;
-template class sparse_array<component::collider>;
-template class sparse_array<component::solid>;
-template class sparse_array<component::one_way>;
-template class sparse_array<component::hit_box>;
-template class sparse_array<component::owner>;
-template class sparse_array<component::touches>;
-template class sparse_array<component::lifetime>;
-template class sparse_array<component::state>;
-template class sparse_array<component::lives>;
-template class sparse_array<component::damage>;
-template class sparse_array<component::arena_bounds>;
-template class sparse_array<component::input_actions>;
-template class sparse_array<component::move_stats>;
