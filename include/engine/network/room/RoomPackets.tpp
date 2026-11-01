@@ -56,7 +56,6 @@ void RoomManager<Rules>::handlePacket(Packet &packet)
             disconnect(clientId);
             break;
         default: {
-            // game packet: for the room of the client, read again from the opcode
             Room<Game> *room = findRoom(client.room);
 
             if (room != nullptr) {
@@ -92,7 +91,6 @@ void RoomManager<Rules>::sendRoomList(int clientId)
     _network.send(packet);
 }
 
-// A packet made by the manager, as if the client had sent it to the room
 template <typename Rules>
 void RoomManager<Rules>::sendToRoom(Room<Game> &room, int clientId, uint8_t opcode)
 {

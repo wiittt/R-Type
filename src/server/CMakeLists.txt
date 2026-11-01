@@ -2,10 +2,6 @@ set(TARGET_SERVER r-type_server)
 
 set(SRC_SERVER
     ${PROJECT_SOURCE_DIR}/src/server/server.cpp
-    ${PROJECT_SOURCE_DIR}/src/server/room/Room.cpp
-    ${PROJECT_SOURCE_DIR}/src/server/room/RoomManager.cpp
-    ${PROJECT_SOURCE_DIR}/src/server/room/RoomPackets.cpp
-    ${PROJECT_SOURCE_DIR}/src/server/room/HandleClients.cpp
     ${PROJECT_SOURCE_DIR}/src/server/smash/SmashServer.cpp
     ${PROJECT_SOURCE_DIR}/src/server/smash/HandlePackets.cpp
     ${PROJECT_SOURCE_DIR}/src/server/smash/SendPackets.cpp

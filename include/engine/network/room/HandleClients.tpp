@@ -17,7 +17,7 @@ namespace engine::net {
 template <typename Rules>
 void RoomManager<Rules>::createRoom(int clientId)
 {
-    // already in a room: the client did not get the answer and asks again
+    // already in a room the client did not get the answer and asks again
     if (_clients[clientId].room != -1) {
         joinRoom(clientId, static_cast<uint8_t>(_clients[clientId].room));
         return;
@@ -33,7 +33,7 @@ void RoomManager<Rules>::createRoom(int clientId)
     joinRoom(clientId, static_cast<uint8_t>(roomId));
 }
 
-// The room itself answers the client (accepted or rejected)
+// The room itself answers the client accepted or rejected
 template <typename Rules>
 void RoomManager<Rules>::joinRoom(int clientId, uint8_t roomId)
 {
@@ -44,7 +44,7 @@ void RoomManager<Rules>::joinRoom(int clientId, uint8_t roomId)
         send(clientId, Rules::REJECT);
         return;
     }
-    // already in it: the room answers again
+    // already in it the room answers again
     if (client.room == roomId) {
         sendToRoom(*room, clientId, Rules::ROOM_JOIN);
         return;

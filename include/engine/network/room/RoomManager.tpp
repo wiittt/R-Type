@@ -29,10 +29,9 @@ void RoomManager<Rules>::run()
         checkTimeouts();
         removeEmptyRooms();
         _network.sendPendingPackets();
-        // short sleep: a packet waits at most 1 ms before reaching its room
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    _rooms.clear(); // stops every room
+    _rooms.clear();
 }
 
 template <typename Rules>

@@ -17,14 +17,14 @@
 namespace engine::net {
 
 // One game instance, with its own thread.
-// Game needs: Game(PacketsQueue<Packet> &roomQueue, NetworkServer &network), run(), stop()
+// Game needs Game(PacketsQueue<Packet> &roomQueue, NetworkServer &network), run(), stop()
 template <typename Game>
 struct Room {
     Room(uint8_t id, NetworkServer &network);
-    ~Room(); // stops the game and waits for its thread
+    ~Room();
 
     uint8_t id;
-    PacketsQueue<Packet> queue; // in: packets of its players
+    PacketsQueue<Packet> queue;
     Game game;
     std::thread thread;
 };

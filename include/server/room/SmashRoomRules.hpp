@@ -1,6 +1,6 @@
 /*
 ** EPITECH PROJECT, 2026
-** G-ING-500-PAR-5-1-rtype-11
+** G-ING-500-PAR-5-1-rtype-11 [WSL: Ubuntu]
 ** File description:
 ** SmashRoomRules
 */
@@ -16,19 +16,17 @@
 #include "protocol/Protocol.hpp"
 #include "server/smash/SmashServer.hpp"
 
-// What the engine's RoomManager needs to know about the Smash game (see engine/network/room/RoomManager.hpp)
+// Smash game rules for engine
 struct SmashRoomRules {
     using Game = SmashServer;
     using RoomInfo = smashPacket::RoomInfo;
 
     static constexpr std::size_t MAX_ROOMS = 8; // one thread each
     static constexpr uint8_t MAX_PLAYERS = SmashServer::MAX_PLAYERS;
-    // Above SmashServer::TIMEOUT so the room notices first, under NETWORK_IDLE_TIMEOUT
     static constexpr std::chrono::seconds TIMEOUT{5};
-    // Given to the engine's NetworkServer: when its table is full, it forgets an address silent for that long
     static constexpr std::chrono::seconds NETWORK_IDLE_TIMEOUT{10};
 
-    // Lobby opcodes, answered by the RoomManager
+    // opcodes
     static constexpr uint8_t CONNECT = static_cast<uint8_t>(smashPacket::OpCode::CONNECT_REQUEST);
     static constexpr uint8_t LIST_ROOMS = static_cast<uint8_t>(smashPacket::OpCode::LIST_ROOMS);
     static constexpr uint8_t ROOM_LIST = static_cast<uint8_t>(smashPacket::OpCode::ROOM_LIST);
@@ -37,8 +35,6 @@ struct SmashRoomRules {
     static constexpr uint8_t LEAVE_ROOM = static_cast<uint8_t>(smashPacket::OpCode::LEAVE_ROOM);
     static constexpr uint8_t DISCONNECT = static_cast<uint8_t>(smashPacket::OpCode::DISCONNECT);
     static constexpr uint8_t REJECT = static_cast<uint8_t>(smashPacket::OpCode::CONNECT_REJECT);
-
-    // Given to a room: SmashServer answers CONNECT_ACCEPT / CONNECT_REJECT, and sends PLAYER_LEFT
     static constexpr uint8_t ROOM_JOIN = static_cast<uint8_t>(smashPacket::OpCode::CONNECT_REQUEST);
     static constexpr uint8_t ROOM_LEAVE = static_cast<uint8_t>(smashPacket::OpCode::DISCONNECT);
 
