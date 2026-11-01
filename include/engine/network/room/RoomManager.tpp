@@ -2,41 +2,49 @@
 ** EPITECH PROJECT, 2026
 ** G-ING-500-PAR-5-1-rtype-11
 ** File description:
-** RoomManager
+** RoomManager template implementation (included by RoomManager.hpp)
 */
 
-#include "server/room/RoomManager.hpp"
+#pragma once
+
 #include <iostream>
 #include <thread>
+#include "engine/network/room/RoomManager.hpp"
 
-RoomManager::RoomManager(engine::net::NetworkServer &network)
+namespace engine::net {
+
+template <typename Rules>
+RoomManager<Rules>::RoomManager(NetworkServer &network)
     : _network(network)
 {
 }
 
-
 // Manager loop
-void RoomManager::run()
+
+template <typename Rules>
+void RoomManager<Rules>::run()
 {
     while (_running) {
         handlePackets();
         checkTimeouts();
         removeEmptyRooms();
         _network.sendPendingPackets();
+        // short sleep: a packet waits at most 1 ms before reaching its room
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     _rooms.clear(); // stops every room
 }
 
-void RoomManager::stop()
+template <typename Rules>
+void RoomManager<Rules>::stop()
 {
     _running = false;
 }
 
-
-
 // Rooms
-void RoomManager::removeEmptyRooms()
+
+template <typename Rules>
+void RoomManager<Rules>::removeEmptyRooms()
 {
     for (auto it = _rooms.begin(); it != _rooms.end();) {
         if (countPlayers((*it)->id) == 0) {
@@ -47,7 +55,8 @@ void RoomManager::removeEmptyRooms()
     }
 }
 
-Room *RoomManager::findRoom(int roomId)
+template <typename Rules>
+Room<typename Rules::Game> *RoomManager<Rules>::findRoom(int roomId)
 {
     for (const auto &room : _rooms) {
         if (room->id == roomId)
@@ -56,12 +65,11 @@ Room *RoomManager::findRoom(int roomId)
     return nullptr;
 }
 
-
-
 // The smallest id no room uses or -1 if MAX_ROOMS is reached
-int RoomManager::findFreeRoomId() const
+template <typename Rules>
+int RoomManager<Rules>::findFreeRoomId() const
 {
-    for (int roomId = 0; roomId < MAX_ROOMS; ++roomId) {
+    for (int roomId = 0; roomId < static_cast<int>(Rules::MAX_ROOMS); ++roomId) {
         bool used = false;
 
         for (const auto &room : _rooms) {
@@ -76,7 +84,8 @@ int RoomManager::findFreeRoomId() const
     return -1;
 }
 
-uint8_t RoomManager::countPlayers(uint8_t roomId) const
+template <typename Rules>
+uint8_t RoomManager<Rules>::countPlayers(uint8_t roomId) const
 {
     uint8_t count = 0;
 
@@ -85,4 +94,6 @@ uint8_t RoomManager::countPlayers(uint8_t roomId) const
             ++count;
     }
     return count;
+}
+
 }
