@@ -9,8 +9,8 @@ For what is inside the packets (opcodes, snapshot), see [Protocol](../Protocol/P
 | `Packet`: bytes + `clientId`, encode / decode | `protocol/Protocol.hpp`: opcodes, `Snapshot`, `Button` |
 | `PacketsQueue`: thread-safe queue | `SmashServer`: what each opcode does |
 | `NetworkServer`: UDP server, network thread, address ↔ `clientId` table | `client/ClientMessages.hpp`: the messages the client sends |
-| `NetworkClient`: UDP client for one server | `RoomManager`: lobby, rooms, who is in which room |
-| | The game's own timeouts (`SmashServer::TIMEOUT`, `RoomManager::TIMEOUT`) |
+| `NetworkClient`: UDP client for one server | `SmashRoomRules`: lobby opcodes, limits and join rule given to `RoomManager` |
+| `RoomManager<Rules>`: lobby, rooms, who is in which room (see [Rooms](../Server/RoomManager.md)) | The game's own timeouts (`SmashServer::TIMEOUT`, `SmashRoomRules::TIMEOUT`) |
 
 Everything is in the `engine::net` namespace. In CMake, only `engine_network` links Asio; `r-type_client` and `r-type_server` link `engine_network`.
 
@@ -62,9 +62,9 @@ server.stop(); // also called by the destructor
 UDP has no connections, so the server recognises a client by its address (IP + port):
 
 - The first datagram from a new address gives it a new `clientId` (0, 1, 2…). IDs are never reused.
-- Up to `maxClients` addresses are kept (the Smash server passes `RoomManager::MAX_CLIENTS`: 8 rooms × 4 players, so 32, lobby included). When the table is full, addresses silent for more than `idleTimeout` are forgotten to make room; if none are, datagrams from the new address are dropped.
+- Up to `maxClients` addresses are kept (the Smash server passes `RoomManager<SmashRoomRules>::MAX_CLIENTS`: 8 rooms × 4 players, so 32, lobby included). When the table is full, addresses silent for more than `idleTimeout` are forgotten to make room; if none are, datagrams from the new address are dropped.
 - Any address that sends something gets an ID, even one the game never accepts. The game must still call `removeClient(id)` for every client it drops so its place is freed at once. In the Smash server only the `RoomManager` calls it (DISCONNECT, timeout): a player leaving a room stays connected to the server, so rooms never call it.
-- The game's own timeouts must stay shorter than `idleTimeout`, or a client could be forgotten while still in use. The Smash server passes `RoomManager::NETWORK_IDLE_TIMEOUT` (10 s); its own timeouts are 3 s in a room and 5 s for the manager.
+- The game's own timeouts must stay shorter than `idleTimeout`, or a client could be forgotten while still in use. The Smash server passes `SmashRoomRules::NETWORK_IDLE_TIMEOUT` (10 s); its own timeouts are 3 s in a room and 5 s for the manager.
 - To send a last message before removing a client, call `send()`, `sendPendingPackets()`, *then* `removeClient()`. Both run on the network thread in that order.
 
 The ID table is only used by the network thread. `sendPendingPackets()` and `removeClient()` do not touch it directly: they hand the work to the network thread with `asio::post`. That is why the table needs no mutex.

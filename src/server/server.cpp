@@ -13,12 +13,14 @@
 #include <string>
 #include <thread>
 #include "engine/network/NetworkServer.hpp"
-#include "server/room/RoomManager.hpp"
+#include "engine/network/room/RoomManager.hpp"
+#include "server/room/SmashRoomRules.hpp"
 
 static constexpr uint16_t DEFAULT_PORT = 4242;
+using RoomManager = engine::net::RoomManager<SmashRoomRules>;
 static std::atomic<bool> stopRequested{false}; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): set by the signal handler
 
-static void onSignal(int /*signal*/)
+static void onSignal(int)
 {
     stopRequested = true;
 }
@@ -33,10 +35,6 @@ static void runRooms(RoomManager &rooms)
     }
 }
 
-// Thread 1 (main): waits for Ctrl+C and stops everything
-// Thread 2: the engine's NetworkServer, receives and sends the packets
-// Thread 3: RoomManager, lobby, gives the packets to the rooms
-// Threads 4+: one SmashServer per room, game logic
 int main(int ac, char **av)
 {
     try {
@@ -45,7 +43,7 @@ int main(int ac, char **av)
         if (ac > 1) {
             port = static_cast<uint16_t>(std::stoi(av[1]));
         }
-        engine::net::NetworkServer network(port, RoomManager::MAX_CLIENTS, RoomManager::NETWORK_IDLE_TIMEOUT);
+        engine::net::NetworkServer network(port, RoomManager::MAX_CLIENTS, SmashRoomRules::NETWORK_IDLE_TIMEOUT);
         RoomManager rooms(network);
         std::signal(SIGINT, onSignal);
         std::signal(SIGTERM, onSignal);
@@ -59,7 +57,7 @@ int main(int ac, char **av)
         }
         std::cout << "Stopping server\n";
         rooms.stop();
-        roomsThread.join(); // the rooms are stopped before it returns
+        roomsThread.join();
         network.stop();
     } catch (const std::exception &e) {
         std::cerr << "Error: " << e.what() << "\n";

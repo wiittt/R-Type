@@ -533,7 +533,7 @@ The server never trusts what it receives:
 - A message with an unknown opcode is ignored.
 - Bytes after the end of a message are ignored.
 - Game messages (PLAYER_READY, PLAYER_INPUT) from a client that is not in a room are ignored.
-- The server keeps a limited number of client addresses (32, `RoomManager::MAX_CLIENTS`). Datagrams from more addresses are dropped, so a flood of fake clients cannot fill the memory.
+- The server keeps a limited number of client addresses (32: 8 rooms × 4 players). Datagrams from more addresses are dropped, so a flood of fake clients cannot fill the memory.
 - Counts are bounded: `roomCount` ≤ 8, `playerCount` ≤ 4, `entityCount` ≤ 64.
 
 A client SHOULD apply the same rules to what it receives:
