@@ -11,6 +11,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 find_package(asio REQUIRED)
 find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System)
 find_package(Threads REQUIRED)
+find_package(nlohmann_json REQUIRED)
 
 # The engine and the protocol first: server and client link against them
 add_subdirectory(src/engine)

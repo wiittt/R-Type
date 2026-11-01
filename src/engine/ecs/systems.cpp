@@ -9,7 +9,6 @@
 #include <cstddef>
 #include <optional>
 #include <utility>
-#include "engine/config/config_loader.hpp"
 #include "engine/ecs/sparse_array.hpp"
 #include "components/components.hpp"
 #include "engine/ecs/zipper_iterator.hpp"
