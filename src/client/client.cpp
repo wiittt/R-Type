@@ -6,13 +6,16 @@
 */
 
 // asio must be included before SFML on Windows
-#include "client/NetworkClient.hpp"
+#include "engine/network/NetworkClient.hpp"
 
 #include <SFML/Graphics.hpp>
+#include <algorithm>
 #include <iostream>
 #include <optional>
 #include <string>
 #include <vector>
+#include "client/ClientMessages.hpp"
+#include "client/Controls.hpp"
 #include "client/Hud.hpp"
 #include "client/SpriteRenderer.hpp"
 #include "client/client.hpp"
@@ -41,27 +44,74 @@ std::string playerName(uint8_t slot)
     return "P" + std::to_string(slot + 1);
 }
 
-// one bit per button held down, see docs/Protocol.md
-uint8_t readButtons(bool windowFocused)
+// PS5 controller buttons held down, nothing if no controller is plugged
+uint8_t readController()
 {
     uint8_t buttons = 0;
 
-    // keys pressed in another window must not move the player
-    if (!windowFocused)
+    if (!sf::Joystick::isConnected(CONTROLLER_ID))
         return buttons;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+
+    // left stick or d-pad, from -100 (left) to 100 (right)
+    float stickX = sf::Joystick::getAxisPosition(CONTROLLER_ID, sf::Joystick::Axis::X);
+    float padX = sf::Joystick::getAxisPosition(CONTROLLER_ID, sf::Joystick::Axis::PovX);
+    if (stickX < -STICK_DEADZONE || padX < -STICK_DEADZONE)
         buttons |= Button::LEFT;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+    if (stickX > STICK_DEADZONE || padX > STICK_DEADZONE)
         buttons |= Button::RIGHT;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up))
+
+    if (sf::Joystick::isButtonPressed(CONTROLLER_ID, PS_CROSS))
         buttons |= Button::JUMP;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::X))
+    if (sf::Joystick::isButtonPressed(CONTROLLER_ID, PS_SQUARE))
         buttons |= Button::ATTACK;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::C))
+    if (sf::Joystick::isButtonPressed(CONTROLLER_ID, PS_CIRCLE))
         buttons |= Button::SPECIAL;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::V))
+    if (sf::Joystick::isButtonPressed(CONTROLLER_ID, PS_R1))
         buttons |= Button::SHIELD;
     return buttons;
+}
+
+// one bit per button held down, see docs/Protocol.md
+uint8_t readButtons(const Controls &controls, bool windowFocused)
+{
+    // buttons pressed in another window must not move the player
+    if (!windowFocused)
+        return 0;
+    return controls.readKeyboard() | readController();
+}
+
+// the game is always WIDTH x HEIGHT like on the server
+// it keeps its shape, with bars on the sides if the window is not 16:9
+sf::View gameView(sf::Vector2u windowSize)
+{
+    sf::View view(sf::FloatRect({0.f, 0.f}, {static_cast<float>(WIDTH), static_cast<float>(HEIGHT)}));
+
+    if (windowSize.x == 0 || windowSize.y == 0)
+        return view;
+    float windowRatio = static_cast<float>(windowSize.x) / windowSize.y;
+    float gameRatio = static_cast<float>(WIDTH) / HEIGHT;
+
+    if (windowRatio > gameRatio) {
+        // window too wide: bars on the left and the right
+        float width = gameRatio / windowRatio;
+        view.setViewport(sf::FloatRect({(1.f - width) / 2.f, 0.f}, {width, 1.f}));
+    } else {
+        // window too tall: bars at the top and the bottom
+        float height = windowRatio / gameRatio;
+        view.setViewport(sf::FloatRect({0.f, (1.f - height) / 2.f}, {1.f, height}));
+    }
+    return view;
+}
+
+// the HUD uses the whole window, bigger or smaller with it but never stretched
+sf::View hudView(sf::Vector2u windowSize)
+{
+    sf::Vector2f size(windowSize);
+
+    if (size.x == 0 || size.y == 0)
+        return sf::View(sf::FloatRect({0.f, 0.f}, {static_cast<float>(WIDTH), static_cast<float>(HEIGHT)}));
+    float scale = std::min(size.x / WIDTH, size.y / HEIGHT);
+    return sf::View(sf::FloatRect({0.f, 0.f}, size / scale));
 }
 
 // small white arrow above our own character
@@ -105,8 +155,8 @@ void drawEntity(sf::RenderWindow &window, SpriteRenderer &sprites, const EntityI
     window.draw(shape);
 }
 
-void drawSnapshot(sf::RenderWindow &window, Hud &hud, SpriteRenderer &sprites,
-    const Snapshot &snapshot, uint8_t mySlot)
+// the game itself: platforms, players, projectiles
+void drawEntities(sf::RenderWindow &window, SpriteRenderer &sprites, const Snapshot &snapshot, uint8_t mySlot)
 {
     // platforms first so the players are drawn on top of them
     for (const EntityInfo &entity : snapshot.entities) {
@@ -117,8 +167,13 @@ void drawSnapshot(sf::RenderWindow &window, Hud &hud, SpriteRenderer &sprites,
         if (entity.type != EntityType::PLATFORM)
             drawEntity(window, sprites, entity, mySlot);
     }
+}
 
+// one card per player with his percent and his lives
+void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot)
+{
     std::vector<PlayerHudInfo> hudPlayers;
+
     for (const PlayerInfo &player : snapshot.players) {
         PlayerHudInfo info;
         info.name = playerName(player.slot);
@@ -150,7 +205,7 @@ int main(int ac, char **av)
     if (ac >= 3)
         port = static_cast<unsigned short>(std::stoi(av[2]));
 
-    NetworkClient network;
+    engine::net::NetworkClient network;
     if (!network.connect(host, port))
         return 1;
 
@@ -161,6 +216,7 @@ int main(int ac, char **av)
     if (!font.openFromFile("assets/fonts/DejaVuSans.ttf"))
         return 1;
     Hud hud(font);
+    Controls controls;
 
     // without sprites, the players are drawn as rectangles
     SpriteRenderer sprites;
@@ -170,10 +226,11 @@ int main(int ac, char **av)
     ConnectionState connection = ConnectionState::CONNECTING;
     uint8_t mySlot = smashPacket::NO_SLOT;
     bool ready = false;
+    bool paused = false;
     std::optional<Snapshot> snapshot;
 
     sf::Clock retryClock;
-    network.sendConnectRequest();
+    sendConnectRequest(network);
 
     while (window.isOpen()) {
         while (const auto event = window.pollEvent()) {
@@ -181,8 +238,15 @@ int main(int ac, char **av)
                 window.close();
 
             if (const auto *key = event->getIf<sf::Event::KeyPressed>()) {
-                if (key->code == sf::Keyboard::Key::Escape)
+                // the menu waits for a new key: every key goes to it
+                if (paused && controls.isWaitingForKey())
+                    controls.handleKey(key->code);
+                else if (key->code == sf::Keyboard::Key::Escape)
                     window.close();
+                else if (key->code == sf::Keyboard::Key::P)
+                    paused = !paused;
+                else if (paused)
+                    controls.handleKey(key->code);
             }
         }
 
@@ -211,30 +275,46 @@ int main(int ac, char **av)
         // no lobby screen: the player is ready as soon as he is in the lobby
         bool inLobby = snapshot && snapshot->phase == MatchPhase::WAITING;
         if (connection == ConnectionState::CONNECTED && inLobby && !ready) {
-            network.sendReady();
+            sendReady(network);
             ready = true;
         }
 
         // UDP can lose the request: send it again until the server answers
         if (connection == ConnectionState::CONNECTING
             && retryClock.getElapsedTime().asSeconds() > CONNECT_RETRY_DELAY) {
-            network.sendConnectRequest();
+            sendConnectRequest(network);
             retryClock.restart();
         }
 
         // every frame, also tells the server that we are still here
-        if (connection == ConnectionState::CONNECTED)
-            network.sendInput(readButtons(window.hasFocus()));
+        // in pause no button is sent so the player stays still
+        if (connection == ConnectionState::CONNECTED) {
+            uint8_t buttons = 0;
+            if (!paused)
+                buttons = readButtons(controls, window.hasFocus());
+            sendInput(network, buttons);
+        }
 
         window.clear(sf::Color(20, 20, 40));
+
+        // the game with its own view
+        if (connection == ConnectionState::CONNECTED && snapshot) {
+            window.setView(gameView(window.getSize()));
+            drawEntities(window, sprites, *snapshot, mySlot);
+        }
+
+        // then the HUD over it, with the view of the whole window
+        window.setView(hudView(window.getSize()));
         if (connection == ConnectionState::CONNECTING) {
             hud.drawMessage(window, "Connecting...", host + ":" + std::to_string(port), sf::Color::White);
         } else if (connection == ConnectionState::REJECTED) {
             hud.drawMessage(window, "Connection refused",
                 "Server full or match already started (Escape to quit)", sf::Color::Red);
         } else if (snapshot) {
-            drawSnapshot(window, hud, sprites, *snapshot, mySlot);
+            drawPlayersHud(window, hud, *snapshot);
             drawPhase(window, hud, *snapshot);
+            if (paused)
+                controls.draw(window, hud);
         } else {
             hud.drawMessage(window, "Connected as " + playerName(mySlot),
                 "Waiting for the server...", slotColor(mySlot));
@@ -242,6 +322,7 @@ int main(int ac, char **av)
         window.display();
     }
 
-    network.disconnect();
+    sendDisconnect(network);
+    network.close();
     return 0;
 }
