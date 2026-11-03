@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include "engine/network/Packet.hpp"
 #include "protocol/Protocol.hpp"
 
@@ -17,6 +18,7 @@ using smashPacket::EntityType;
 using smashPacket::MatchPhase;
 using smashPacket::OpCode;
 using smashPacket::PlayerInfo;
+using smashPacket::RoomInfo;
 using smashPacket::Snapshot;
 
 inline constexpr unsigned int WIDTH = 1280;
@@ -26,6 +28,9 @@ inline constexpr unsigned short DEFAULT_PORT = 4242;
 
 // time between two CONNECT_REQUEST while the server does not answer, in seconds
 inline constexpr float CONNECT_RETRY_DELAY = 0.5f;
+
+// players in one room, same as SmashServer::MAX_PLAYERS on the server
+inline constexpr uint8_t ROOM_MAX_PLAYERS = 2;
 
 // PS5 controller, numbers of the buttons on Linux
 inline constexpr unsigned int CONTROLLER_ID = 0;

@@ -12,6 +12,8 @@
 
 // messages the client sends to the server, see docs/Protocol.md
 void sendConnectRequest(engine::net::NetworkClient &network);
+void sendCreateRoom(engine::net::NetworkClient &network);
+void sendJoinRoom(engine::net::NetworkClient &network, uint8_t roomId);
 void sendReady(engine::net::NetworkClient &network);
 void sendInput(engine::net::NetworkClient &network, uint8_t buttons);
 void sendDisconnect(engine::net::NetworkClient &network);

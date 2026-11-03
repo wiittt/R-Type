@@ -44,6 +44,18 @@ std::string playerName(uint8_t slot)
     return "P" + std::to_string(slot + 1);
 }
 
+// join the first room waiting for players, or create one if there is none
+void chooseRoom(engine::net::NetworkClient &network, const std::vector<RoomInfo> &rooms)
+{
+    for (const RoomInfo &room : rooms) {
+        if (room.phase == MatchPhase::WAITING && room.players < ROOM_MAX_PLAYERS) {
+            sendJoinRoom(network, room.id);
+            return;
+        }
+    }
+    sendCreateRoom(network);
+}
+
 // PS5 controller buttons held down, nothing if no controller is plugged
 uint8_t readController()
 {
@@ -255,7 +267,10 @@ int main(int ac, char **av)
             try {
                 OpCode opcode = packet.decodeData<OpCode>();
 
-                if (opcode == OpCode::CONNECT_ACCEPT) {
+                if (opcode == OpCode::ROOM_LIST && connection == ConnectionState::CONNECTING) {
+                    // the server answers CONNECT_REQUEST with its rooms: we pick one
+                    chooseRoom(network, smashPacket::readRoomList(packet));
+                } else if (opcode == OpCode::CONNECT_ACCEPT) {
                     mySlot = packet.decodeData<uint8_t>();
                     connection = ConnectionState::CONNECTED;
                 } else if (opcode == OpCode::CONNECT_REJECT) {
