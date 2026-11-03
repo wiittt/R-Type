@@ -14,19 +14,21 @@ No dependency on SFML or networking: the same code runs on the server and the cl
 
 ```cpp
 registry r;
-register_components(r);       // all components of the catalog
+register_components(r);       // all components of the catalog (see components.md)
 register_physics_systems(r);  // engine systems, in the right order
 // game systems (combat, rounds...) are added AFTER this call
 ```
 
 Then run `r.run_systems(dt)` at a fixed rate (`fixed_timestep`).
 
+`register_physics_systems` stores a default `physics_config` resource if none exists. To use values from a file, set the resource **before** this call (see `config.md`).
+
 ## Systems (execution order)
 
 | # | System | Reads | Writes |
 | --- | --- | --- | --- |
 | 1 | `input_system` | `input_actions`, `move_stats`, `state`, `grounded` | `velocity` (x, and jump impulse on y) |
-| 2 | `gravity_system` | `gravity_scale` | `velocity.y` (capped by `MAX_FALL_SPEED`) |
+| 2 | `gravity_system` | `gravity_scale`, resource `physics_config` | `velocity.y` (capped by `max_fall_speed`) |
 | 3 | `move_and_collide_system` | `collider`, `solid` | `position`, `velocity`, `grounded` |
 | 4 | `position_system` | `velocity` | `position` (only entities **without** `collider`) |
 | 5 | `lifetime_system` | `lifetime` | destroys the entity at zero (deferred) |
@@ -44,11 +46,13 @@ Then run `r.run_systems(dt)` at a fixed rate (`fixed_timestep`).
 ## Rules
 
 1. A solid must never have a `velocity`: having a velocity is what makes an entity an actor.
-2. A solid must be thicker than `max speed * dt` (3000 px/s at 60 Hz = 50 px), otherwise fast actors can cross it.
+2. A solid must be thicker than `max_fall_speed * dt` (3000 px/s at 60 Hz = 50 px with the defaults), otherwise fast actors can cross it.
 3. `grounded` is recomputed every tick by `move_and_collide_system`. Do not write it.
-4. `touches.victims` lists the ids of the entities (with a `collider`) overlapped by the `hit_box`, in ascending order. The attacker itself and its `owner` are excluded. It is rebuilt every tick and has **no memory** of previous hits: game logic must avoid hitting the same target on every tick.
-5. A `hit_box` does not follow its owner by itself: game logic updates its position.
-6. To destroy entities while iterating, use `kill_entity_later` (or `lifetime`).
+4. An entity with `collider` and `velocity` but **no** `grounded` is moved by no system. Give moving bodies `grounded`, or drop their `collider` (free mover).
+5. `touches.victims` lists the ids of **all** entities with a `collider` overlapped by the `hit_box`, in ascending order, **solids included**. The attacker itself and its `owner` are excluded. It is rebuilt every tick and has **no memory** of previous hits: game logic must filter the targets (e.g. keep entities with `lives`) and avoid hitting the same target on every tick.
+6. A `hit_box` does not follow its owner by itself: game logic updates its position.
+7. `lifetime` is in seconds and is tested **before** it is decremented, so an entity with any positive `lifetime` takes part in at least one full tick (including `hit_report_system`).
+8. To destroy entities while iterating, use `kill_entity_later` (or `lifetime`).
 
 ## Not implemented yet
 
