@@ -15,6 +15,7 @@
 #include "engine/ecs/registry.hpp"
 #include "engine/ecs/systems.hpp"
 #include "engine/physics/aabb.hpp"
+#include "engine/physics/physics_config.hpp"
 
 namespace {
     //? Rectangle monde du corps physique d'une entité.
@@ -76,9 +77,11 @@ void gravity_system(registry &reg,
     sparse_array<component::velocity> &velocities,
     sparse_array<component::gravity_scale> const &scales)
 {
+    auto const &cfg = reg.get_resource<physics_config>();
+
     for (auto &&[vel, grav] : zipper(velocities, scales)) {
-        vel.v.y += component::GRAVITY * grav.scale * reg.dt();
-        vel.v.y = std::min(vel.v.y, component::MAX_FALL_SPEED);
+        vel.v.y += cfg.gravity * grav.scale * reg.dt();
+        vel.v.y = std::min(vel.v.y, cfg.max_fall_speed);
     }
 }
 
@@ -147,7 +150,7 @@ void hit_report_system(registry & /*reg*/,
     sparse_array<component::touches> &touches)
 {
     for (auto &&[idx, pos, hitbox, report] : indexed_zipper(positions, hit_boxes, touches)) {
-        auto const attack = make_aabb(aabb_config{pos.p, hitbox.offset, hitbox.size});
+        auto const attack = make_aabb(aabb_config{.pos=pos.p, .offset=hitbox.offset, .size=hitbox.size});
         std::optional<std::size_t> owner_id;
 
         if (idx < owners.size() && owners[idx]) {
@@ -188,6 +191,9 @@ void register_components(registry &reg)
 
 void register_physics_systems(registry &reg)
 {
+    if (!reg.has_resource<physics_config>()) {
+        reg.set_resource<physics_config>();
+    }
     reg.add_system<component::input_actions, component::move_stats, component::state,
         component::grounded, component::velocity>(input_system);
     reg.add_system<component::velocity, component::gravity_scale>(gravity_system);
@@ -197,4 +203,5 @@ void register_physics_systems(registry &reg)
     reg.add_system<component::lifetime>(lifetime_system);
     reg.add_system<component::position, component::hit_box, component::collider,
         component::owner, component::touches>(hit_report_system);
+
 }

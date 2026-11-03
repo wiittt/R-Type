@@ -10,7 +10,7 @@
 
 #include <cstdint>
 #include <vector>
-#include "protocol/Packet.hpp"
+#include "engine/network/Packet.hpp"
 
 // docs/Protocol.md
 // Every packet is an OpCode (1 byte) followed by its data.
@@ -29,12 +29,20 @@ enum class OpCode : uint8_t {
 
     // 0x10 to 0x1F : Lobby
     PLAYER_READY = 0x10,
+    LIST_ROOMS = 0x11,
+    ROOM_LIST = 0x12,
+    CREATE_ROOM = 0x13,
+    JOIN_ROOM = 0x14,
+    LEAVE_ROOM = 0x15,
 
     // 0x20 to 0x2F : Player inputs
     PLAYER_INPUT = 0x20,
 
     // 0x30 to 0x3F : World synchronization
     SNAPSHOT = 0x30,
+
+    // 0x40 to 0x4F : Game events
+    PLAYER_DIED = 0x40,
 };
 
 // PLAYER_INPUT: one bit per button held down
@@ -78,9 +86,19 @@ struct Snapshot {
     std::vector<EntityInfo> entities;
 };
 
+struct RoomInfo {
+    uint8_t id = 0;
+    uint8_t players = 0;
+    MatchPhase phase = MatchPhase::WAITING;
+};
+
 // Data after the SNAPSHOT opcode. readSnapshot throws if the packet is too short.
-void writeSnapshot(Packet &packet, const Snapshot &snapshot);
-Snapshot readSnapshot(Packet &packet);
+void writeSnapshot(engine::net::Packet &packet, const Snapshot &snapshot);
+Snapshot readSnapshot(engine::net::Packet &packet);
+
+// Data after the ROOM_LIST opcode. readRoomList throws if the packet is too short.
+void writeRoomList(engine::net::Packet &packet, const std::vector<RoomInfo> &rooms);
+std::vector<RoomInfo> readRoomList(engine::net::Packet &packet);
 
 }
 
