@@ -2,8 +2,9 @@ set(TARGET_CLIENT r-type_client)
 
 set(SRC_CLIENT
     ${PROJECT_SOURCE_DIR}/src/client/client.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/ClientMessages.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/Controls.cpp
     ${PROJECT_SOURCE_DIR}/src/client/Hud.cpp
-    ${PROJECT_SOURCE_DIR}/src/client/NetworkClient.cpp
     ${PROJECT_SOURCE_DIR}/src/client/SpriteRenderer.cpp
 )
 
@@ -17,18 +18,13 @@ set_target_properties(${TARGET_CLIENT}
 
 target_include_directories(${TARGET_CLIENT} PRIVATE ${PROJECT_SOURCE_DIR}/include)
 
+# The network goes through engine_network: no direct Asio here
 target_link_libraries(${TARGET_CLIENT} PRIVATE
     smash_protocol
     engine_ecs
-    asio::asio
+    engine_network
     Threads::Threads
     SFML::Graphics
     SFML::Window
     SFML::System
 )
-
-# Windows: needed by Asio
-if(WIN32)
-    target_compile_definitions(${TARGET_CLIENT} PRIVATE _WIN32_WINNT=0x0A00)
-    target_link_libraries(${TARGET_CLIENT} PRIVATE ws2_32 mswsock)
-endif()
