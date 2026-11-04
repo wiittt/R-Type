@@ -5,13 +5,15 @@
 ** reference of the systems
 */
 
+#pragma once
+
 #ifndef SYSTEMS_HPP_
     #define SYSTEMS_HPP_
 
-    #pragma once
     #include "engine/ecs/registry.hpp"
     #include "engine/ecs/sparse_array.hpp"
     #include "components/components.hpp"
+    #include "engine/render/render_components.hpp"
 
     //? Gère inputs action, vitesse horizontale et saut
     void input_system(registry &,
@@ -61,5 +63,13 @@
     //? input, gravité, déplacer-et-résoudre, position, durée de vie, rapport de touches.
     //? Les systèmes du jeu (combat...) s'ajoutent APRÈS cet appel.
     void register_physics_systems(registry &);
+
+    //? Copie la position actuelle dans previous_position pour toutes les entités.
+    //? previous_position.initialized = true pour indiquer que la position a été snapshottée au moins une fois.
+    //? Les entités sans previous_position ne sont pas affectées.
+    //? Le système est appelé APRÈS le rendu, pour que la position précédente soit celle du dernier rendu.
+    void snapshot_system(registry & /*reg*/,
+        sparse_array<component::position> const &positions,
+        sparse_array<component::previous_position> &previous_positions);
 
 #endif /* !SYSTEMS_HPP_ */

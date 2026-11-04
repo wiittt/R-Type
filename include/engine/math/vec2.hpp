@@ -7,6 +7,7 @@
 
 #ifndef VEC2_HPP_
     #define VEC2_HPP_
+    #pragma once
 
     struct vec2 {
         float x = 0.F;
