@@ -14,7 +14,7 @@ using smashPacket::EntityInfo;
 using smashPacket::EntityType;
 using smashPacket::MatchPhase;
 using smashPacket::OpCode;
-using smashPacket::Packet;
+using engine::net::Packet;
 using smashPacket::PlayerInfo;
 using smashPacket::Snapshot;
 

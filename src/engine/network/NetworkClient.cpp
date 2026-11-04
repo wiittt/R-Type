@@ -5,17 +5,10 @@
 ** NetworkClient
 */
 
-#include "client/NetworkClient.hpp"
+#include "engine/network/NetworkClient.hpp"
 #include <iostream>
 
-// a packet that only contains its opcode
-static Packet makePacket(OpCode opcode)
-{
-    Packet packet;
-
-    packet.encodeAndPushData(opcode);
-    return packet;
-}
+namespace engine::net {
 
 NetworkClient::NetworkClient() : _socket(_io)
 {
@@ -23,7 +16,7 @@ NetworkClient::NetworkClient() : _socket(_io)
 
 NetworkClient::~NetworkClient()
 {
-    disconnect();
+    close();
 }
 
 bool NetworkClient::connect(const std::string &host, unsigned short port)
@@ -40,24 +33,6 @@ bool NetworkClient::connect(const std::string &host, unsigned short port)
     }
     _connected = true;
     return true;
-}
-
-void NetworkClient::sendConnectRequest()
-{
-    send(makePacket(OpCode::CONNECT_REQUEST));
-}
-
-void NetworkClient::sendReady()
-{
-    send(makePacket(OpCode::PLAYER_READY));
-}
-
-void NetworkClient::sendInput(uint8_t buttons)
-{
-    Packet packet = makePacket(OpCode::PLAYER_INPUT);
-
-    packet.encodeAndPushData(buttons);
-    send(packet);
 }
 
 void NetworkClient::send(const Packet &packet)
@@ -96,15 +71,14 @@ std::vector<Packet> NetworkClient::receiveAll()
     return packets;
 }
 
-void NetworkClient::disconnect()
+void NetworkClient::close()
 {
     if (!_connected)
         return;
-
-    // tell the server that we leave
-    send(makePacket(OpCode::DISCONNECT));
     _connected = false;
 
     asio::error_code error;
     _socket.close(error);
+}
+
 }
