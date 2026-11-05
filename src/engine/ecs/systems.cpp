@@ -10,7 +10,7 @@
 #include <optional>
 #include <utility>
 #include "engine/ecs/sparse_array.hpp"
-#include "components/components.hpp"
+#include "engine/components/components.hpp"
 #include "engine/ecs/zipper_iterator.hpp"
 #include "engine/ecs/registry.hpp"
 #include "engine/ecs/systems.hpp"
@@ -51,26 +51,6 @@ namespace {
         }
         vel.v.y = 0.F;
         return landed;
-    }
-}
-
-void input_system(registry & /*reg*/,
-    sparse_array<component::input_actions> const &inputs,
-    sparse_array<component::move_stats> const &stats,
-    sparse_array<component::state> const &states,
-    sparse_array<component::grounded> const &grounds,
-    sparse_array<component::velocity> &velocities)
-{
-    for (auto &&[input, speeds, status, ground, vel] : zipper(inputs, stats, states, grounds, velocities)) {
-        if (status.state == component::player_state::HIT) {
-            continue;
-        }
-        auto const direction = static_cast<float>(input.right) - static_cast<float>(input.left);
-
-        vel.v.x = direction * speeds.run_speed;
-        if (input.jump && ground.grounded) {
-            vel.v.y = -speeds.jump_speed;
-        }
     }
 }
 
@@ -179,7 +159,7 @@ void snapshot_system(registry & /*reg*/,
     }
 }
 
-void register_components(registry &reg)
+void register_engine_components(registry &reg)
 {
     reg.register_component<component::sprite>();
     reg.register_component<component::position>();
@@ -194,22 +174,18 @@ void register_components(registry &reg)
     reg.register_component<component::owner>();
     reg.register_component<component::touches>();
     reg.register_component<component::lifetime>();
-    reg.register_component<component::state>();
-    reg.register_component<component::lives>();
-    reg.register_component<component::damage>();
-    reg.register_component<component::arena_bounds>();
-    reg.register_component<component::input_actions>();
-    reg.register_component<component::move_stats>();
 }
 
-void register_physics_systems(registry &reg)
+void register_snapshot_system(registry &reg)
+{
+    reg.add_system<component::position, component::previous_position>(snapshot_system);
+}
+
+void register_engine_systems(registry &reg)
 {
     if (!reg.has_resource<physics_config>()) {
         reg.set_resource<physics_config>();
     }
-    reg.add_system<component::position, component::previous_position>(snapshot_system);
-    reg.add_system<component::input_actions, component::move_stats, component::state,
-        component::grounded, component::velocity>(input_system);
     reg.add_system<component::velocity, component::gravity_scale>(gravity_system);
     reg.add_system<component::position, component::velocity, component::collider,
         component::grounded, component::solid>(move_and_collide_system);
@@ -217,5 +193,4 @@ void register_physics_systems(registry &reg)
     reg.add_system<component::lifetime>(lifetime_system);
     reg.add_system<component::position, component::hit_box, component::collider,
         component::owner, component::touches>(hit_report_system);
-
 }
