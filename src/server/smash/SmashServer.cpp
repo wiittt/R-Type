@@ -7,6 +7,7 @@
 
 #include "server/smash/SmashServer.hpp"
 #include "engine/ecs/systems.hpp"
+#include "game/game_systems.hpp"
 #include "engine/ecs/timer.hpp"
 
 SmashServer::SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network)

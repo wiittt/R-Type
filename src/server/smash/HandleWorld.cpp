@@ -6,6 +6,7 @@
 */
 
 #include <iostream>
+#include "game/game_systems.hpp"
 #include "server/smash/SmashServer.hpp"
 #include "components/components.hpp"
 

@@ -9,7 +9,7 @@
 
 #include "engine/ecs/zipper_iterator.hpp"
 #include "engine/render/draw_list.hpp"
-#include "components/components.hpp"
+#include "engine/components/components.hpp"
 
 auto build_draw_list(registry const &registry, float alpha) -> std::vector<draw_item>
 {
