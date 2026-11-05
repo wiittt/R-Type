@@ -36,8 +36,6 @@ struct NetworkStats {
 // Un Packet reçu porte le clientId de l'expéditeur, un Packet envoyé celui du destinataire.
 class NetworkServer {
     public:
-        static constexpr std::size_t MIN_PACKET_SIZE = 1;
-
         // maxClients : nombre d'adresses distinctes retenues (protection mémoire / flood)
         // idleTimeout : table pleine, une adresse muette depuis ce délai est oubliée pour faire de la place.
         // Doit rester supérieur au timeout du jeu pour ne jamais oublier un joueur.
@@ -85,6 +83,7 @@ class NetworkServer {
         struct ClientEntry {
             int id;
             std::chrono::steady_clock::time_point lastSeen; // dernier datagramme reçu
+            uint16_t nextSequence = 0; // numéro du prochain datagramme envoyé à ce client
         };
         std::map<asio::ip::udp::endpoint, ClientEntry> _endpointToId;
         std::unordered_map<int, asio::ip::udp::endpoint> _idToEndpoint;

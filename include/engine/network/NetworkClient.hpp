@@ -43,6 +43,7 @@ private:
     asio::ip::udp::socket _socket;
     asio::ip::udp::endpoint _server;
     bool _connected = false;
+    uint16_t _nextSequence = 0; // number of the next datagram sent to the server
 };
 
 }
