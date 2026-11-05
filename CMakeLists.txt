@@ -14,12 +14,12 @@ option(BUILD_CLIENT "Build the client (needs SFML)" ON)
 # Dependencies installed by conan (see conanfile.txt).
 find_package(asio REQUIRED)
 if(BUILD_CLIENT)
-    find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System)  # add Audio when you need sound
+    find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System)
 endif()
 find_package(Threads REQUIRED)
 find_package(nlohmann_json REQUIRED)
 
-# Layers, bottom to top: engine -> game rules -> protocol -> server / client
+# Layers, bottom to top
 add_subdirectory(src/engine)
 add_subdirectory(src/game)
 add_subdirectory(src/protocol)

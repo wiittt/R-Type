@@ -12,16 +12,8 @@
 
     #include "engine/ecs/registry.hpp"
     #include "engine/ecs/sparse_array.hpp"
-    #include "components/components.hpp"
+    #include "engine/components/components.hpp"
     #include "engine/render/render_components.hpp"
-
-    //? Gère inputs action, vitesse horizontale et saut
-    void input_system(registry &,
-        sparse_array<component::input_actions> const &,
-        sparse_array<component::move_stats> const &,
-        sparse_array<component::state> const &,
-        sparse_array<component::grounded> const &,
-        sparse_array<component::velocity> &);
 
     //? Accélération vers le bas (vitesse += g * scale * dt), plafonnée.
     void gravity_system(registry &registry,
@@ -56,20 +48,23 @@
         sparse_array<component::owner> const &,
         sparse_array<component::touches> &);
 
-    //? Enregistre TOUS les composants du catalogue (serveur ET client).
-    void register_components(registry &);
-
-    //? Enregistre les systèmes du moteur dans l'ordre :
-    //? input, gravité, déplacer-et-résoudre, position, durée de vie, rapport de touches.
-    //? Les systèmes du jeu (combat...) s'ajoutent APRÈS cet appel.
-    void register_physics_systems(registry &);
-
-    //? Copie la position actuelle dans previous_position pour toutes les entités.
-    //? previous_position.initialized = true pour indiquer que la position a été snapshottée au moins une fois.
+    //? Copie position dans previous_position (et passe initialized à true).
     //? Les entités sans previous_position ne sont pas affectées.
-    //? Le système est appelé APRÈS le rendu, pour que la position précédente soit celle du dernier rendu.
+    //? Tourne UNE fois par tick, AVANT les systèmes qui déplacent (sinon previous = current).
     void snapshot_system(registry & /*reg*/,
         sparse_array<component::position> const &positions,
         sparse_array<component::previous_position> &previous_positions);
+
+    //? Enregistre les composants GÉNÉRIQUES du moteur (+ sprite et previous_position).
+    //? Serveur ET client. Les composants du jeu : register_components (game/game_systems.hpp).
+    void register_engine_components(registry &);
+
+    //? Enregistre seulement snapshot_system. A appeler EN PREMIER dans le tick.
+    void register_snapshot_system(registry &);
+
+    //? Enregistre les systèmes de physique du moteur dans l'ordre :
+    //? gravité, déplacer-et-résoudre, position, durée de vie, rapport de touches.
+    //? Crée la ressource physics_config si elle n'existe pas déjà.
+    void register_engine_systems(registry &);
 
 #endif /* !SYSTEMS_HPP_ */
