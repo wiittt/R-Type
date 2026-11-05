@@ -16,6 +16,7 @@
 #include "engine/ecs/systems.hpp"
 #include "engine/physics/aabb.hpp"
 #include "engine/physics/physics_config.hpp"
+#include "engine/render/render_components.hpp"
 
 namespace {
     //? Rectangle monde du corps physique d'une entité.
@@ -168,9 +169,21 @@ void hit_report_system(registry & /*reg*/,
     }
 }
 
+void snapshot_system(registry & /*reg*/,
+    sparse_array<component::position> const &positions,
+    sparse_array<component::previous_position> &previous_positions)
+{
+    for (auto &&[pos, prev_pos] : zipper(positions, previous_positions)) {
+        prev_pos.p = pos.p;
+        prev_pos.initialized = true;
+    }
+}
+
 void register_components(registry &reg)
 {
+    reg.register_component<component::sprite>();
     reg.register_component<component::position>();
+    reg.register_component<component::previous_position>();
     reg.register_component<component::velocity>();
     reg.register_component<component::gravity_scale>();
     reg.register_component<component::grounded>();
@@ -194,6 +207,7 @@ void register_physics_systems(registry &reg)
     if (!reg.has_resource<physics_config>()) {
         reg.set_resource<physics_config>();
     }
+    reg.add_system<component::position, component::previous_position>(snapshot_system);
     reg.add_system<component::input_actions, component::move_stats, component::state,
         component::grounded, component::velocity>(input_system);
     reg.add_system<component::velocity, component::gravity_scale>(gravity_system);

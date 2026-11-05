@@ -4,6 +4,7 @@ add_library(engine_ecs STATIC
     ${PROJECT_SOURCE_DIR}/src/engine/ecs/registry.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/ecs/timer.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/config/config_loader.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/render/draw_list.cpp
 )
 add_library(smash::engine_ecs ALIAS engine_ecs)
 
