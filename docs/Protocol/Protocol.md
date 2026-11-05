@@ -56,16 +56,38 @@ The current implementation copies the values as they are in memory. This gives l
 
 ## 3. Message format
 
+Every datagram is a 2-byte **sequence number** followed by one **message**:
+
 ```
-+--------+---------------------------+
-| opcode | payload (0 to 1399 bytes) |
-|   u8   |  depends on the opcode    |
-+--------+---------------------------+
++----------+--------+---------------------------+
+| sequence | opcode | payload (0 to 1397 bytes) |
+|   u16    |   u8   |  depends on the opcode    |
++----------+--------+---------------------------+
+           |<------------- message ------------>|
 ```
 
-- The first byte is the **opcode**: it says what the message is and how to read the rest.
+- The **sequence number** says in which order the sender sent its datagrams. See [Sequence numbers](#sequence-numbers).
+- The **opcode** says what the message is and how to read the rest.
 - The **payload** follows. Its layout is given for each message in [Messages](#6-messages). Many messages have no payload.
-- A datagram MUST be **1 to 1400 bytes**. 1400 stays under the usual 1500-byte MTU, so a datagram is never split by IP. The largest message (a full SNAPSHOT) is 1306 bytes.
+- A datagram MUST be **3 to 1400 bytes**. 1400 stays under the usual 1500-byte MTU, so a datagram is never split by IP. The largest message (a full SNAPSHOT) is 1306 bytes, so 1308 bytes with its sequence number.
+
+Sizes, offsets and examples in the rest of this document are for the **message**: add the 2 bytes of the sequence number in front to get the datagram. Example: PLAYER_INPUT with RIGHT and JUMP held, as the 8th datagram of a client (number 7), is `07 00 20 06`.
+
+### Sequence numbers
+
+- Each sender keeps its own counter: the client has one for the server, and the server has one per client. The counter starts at 0 and adds 1 for **every datagram**, whatever its message.
+- After 65535 it goes back to 0. To compare two numbers `a` and `b`, compute `distance = (a - b) modulo 65536`: `a` is newer if `distance` is between 1 and 32767. Equal numbers mean the datagram is a duplicate.
+- A counter is not reset when a client changes room. It only starts again from 0 if the server forgets the client (DISCONNECT or timeout) or the client opens a new socket.
+- Numbers are not unique for a whole session, and a receiver MUST NOT assume they have no gaps: a gap means a datagram was lost or has not arrived yet.
+
+What each side does with them:
+
+| Receiver | Message | Rule |
+|---|---|---|
+| Server | PLAYER_INPUT | Ignored if not newer than the last input it accepted from this player in this room. The first input in a room is always accepted |
+| Client | SNAPSHOT | SHOULD be ignored if not newer than the last SNAPSHOT it accepted, otherwise a late datagram puts the game back in the past. The client MUST forget its last number when it receives CONNECT_ACCEPT, because the server's counter may have started again from 0 |
+
+Other messages are handled whatever their number: each one is safe to receive twice, and dropping a late one would lose it.
 
 ## 4. Opcodes
 
@@ -79,7 +101,7 @@ Opcodes are grouped by range:
 | `0x30` to `0x3F` | World synchronization |
 | `0x40` to `0x4F` | Game events |
 
-| Opcode | Name | Direction | Size (bytes) | Payload |
+| Opcode | Name | Direction | Message size (bytes) | Payload |
 |---|---|---|---|---|
 | `0x01` | [CONNECT_REQUEST](#connect_request-0x01) | client → server | 1 | none |
 | `0x02` | [CONNECT_ACCEPT](#connect_accept-0x02) | server → client | 2 | `slot` u8 |
@@ -165,7 +187,7 @@ WAITING ──► COUNTDOWN ──► FIGHTING ──► ROUND_OVER ──► FI
 
 ## 6. Messages
 
-Each table gives the byte offset of every field **from the start of the datagram** (offset 0 is the opcode). Examples are in hexadecimal.
+Each table gives the byte offset of every field **from the start of the message** (offset 0 is the opcode, right after the [sequence number](#sequence-numbers)). Examples are in hexadecimal and do not show the sequence number.
 
 ### Connection
 
@@ -351,7 +373,7 @@ Client → server. The buttons the player currently holds down.
 | 1 | `buttons` | u8 | One bit per button, see [Buttons](#buttons) |
 
 - The client SHOULD send it **every frame** while in a room, even when nothing changed. It is also the heartbeat that tells the server the client is still alive.
-- The server keeps the last value it received and applies it at every tick. A lost PLAYER_INPUT is replaced by the next one.
+- The server keeps the newest value it received and applies it at every tick. A lost PLAYER_INPUT is replaced by the next one. A late or duplicated one is ignored, using its [sequence number](#sequence-numbers).
 - Actions that should happen once per press (ATTACK, SPECIAL) are detected by the server when the bit goes from 0 to 1. Holding the button does not repeat the attack.
 
 Example: RIGHT and JUMP held gives `20 06`.
@@ -362,7 +384,7 @@ Example: RIGHT and JUMP held gives `20 06`.
 
 Server → client. The **whole state** of the room, sent to every player of the room at every tick (60 per second).
 
-The client draws what is in the last SNAPSHOT it received:
+The client draws what is in the newest SNAPSHOT it received, comparing their [sequence numbers](#sequence-numbers):
 
 - An entity whose `id` was not in the previous SNAPSHOT is new.
 - An entity that is no longer in the SNAPSHOT was destroyed.
@@ -492,7 +514,7 @@ These are the keys of our client. Keys are chosen by the client and are not part
 
 ## 8. Timing and reliability
 
-UDP may lose, duplicate or reorder datagrams. The protocol deals with it this way:
+UDP may lose, duplicate or reorder datagrams. [Sequence numbers](#sequence-numbers) deal with late and duplicated PLAYER_INPUT and SNAPSHOT. For lost datagrams, the protocol does this:
 
 | Message | If it is lost |
 |---|---|
@@ -528,7 +550,7 @@ A player removed from its room by the timeout is not in the game any more. Its n
 
 The server never trusts what it receives:
 
-- A datagram that is empty or bigger than 1400 bytes is dropped.
+- A datagram shorter than 3 bytes (sequence number + opcode) or bigger than 1400 bytes is dropped.
 - A message shorter than its opcode needs is dropped. Every read checks the size first, so a short message can never be read past its end.
 - A message with an unknown opcode is ignored.
 - Bytes after the end of a message are ignored.
@@ -539,18 +561,18 @@ The server never trusts what it receives:
 A client SHOULD apply the same rules to what it receives:
 
 - Ignore datagrams that do not come from the server address.
-- Ignore messages that are too short or have an unknown opcode, without crashing.
+- Ignore datagrams shorter than 3 bytes, and messages that are too short or have an unknown opcode, without crashing.
 
 A client is identified only by its IP address and port. There is no authentication, so the protocol MUST NOT be used to carry private data.
 
 ## 10. Writing a client
 
-1. Open a UDP socket and send CONNECT_REQUEST to the server every 0.5 s until a ROOM_LIST arrives.
+1. Open a UDP socket. Put a [sequence number](#sequence-numbers) in front of every datagram you send, and read it in front of every datagram you receive. Send CONNECT_REQUEST to the server every 0.5 s until a ROOM_LIST arrives.
 2. Show the rooms. Send LIST_ROOMS every 1 to 2 s to refresh them and stay known.
 3. Send CREATE_ROOM, or JOIN_ROOM with the chosen `id`, every 0.5 s until CONNECT_ACCEPT or CONNECT_REJECT arrives. Keep the `slot`.
 4. When the player is ready, send PLAYER_READY.
 5. Every frame:
-   - read every datagram received, and keep the last SNAPSHOT;
+   - read every datagram received, and keep the newest SNAPSHOT;
    - send PLAYER_INPUT with the buttons held;
    - draw the entities of the last SNAPSHOT and the HUD from its players.
 6. On quit, send DISCONNECT.
@@ -562,6 +584,7 @@ What the server does today:
 | Feature | Status |
 |---|---|
 | Connection, rooms, inputs, SNAPSHOT, PLAYER_LEFT | Done |
+| Sequence numbers | Sent on every datagram, both ways. The server applies its rule on PLAYER_INPUT. Our client does not apply its rule on SNAPSHOT yet |
 | Match phases | The phase stays WAITING: COUNTDOWN, rounds and winners are not done yet |
 | PLAYER_DIED | Defined, not sent yet |
 | ROCK entities | Defined, not spawned yet |
