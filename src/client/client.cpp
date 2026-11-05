@@ -14,10 +14,7 @@
 #include <optional>
 #include <string>
 #include <vector>
-<<<<<<< Updated upstream
-=======
 #include "client/CharacterSelect.hpp"
->>>>>>> Stashed changes
 #include "client/ClientMessages.hpp"
 #include "client/Controls.hpp"
 #include "client/Hud.hpp"
@@ -58,6 +55,32 @@ void chooseRoom(engine::net::NetworkClient &network, const std::vector<RoomInfo>
         }
     }
     sendCreateRoom(network);
+}
+
+// game over: the match ends when a player has no life left, the one still alive wins
+// true when the match is over, winner is his slot or NO_SLOT for a draw
+bool findWinner(const Snapshot &snapshot, uint8_t &winner)
+{
+    bool someoneOut = false;
+    int alive = 0;
+
+    winner = smashPacket::NO_SLOT;
+    // alone in the room: nobody to win against
+    if (snapshot.players.size() < 2)
+        return false;
+    for (const PlayerInfo &player : snapshot.players) {
+        if (player.lives == 0) {
+            someoneOut = true;
+            continue;
+        }
+        alive++;
+        winner = player.slot;
+    }
+    if (!someoneOut)
+        return false;
+    if (alive != 1)
+        winner = smashPacket::NO_SLOT;
+    return true;
 }
 
 // PS5 controller buttons held down, nothing if no controller is plugged
@@ -211,6 +234,15 @@ void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot)
         hud.drawMessage(window, playerName(snapshot.winner) + " wins!", "", slotColor(snapshot.winner));
 }
 
+// game over: end screen when a player has no life left
+void drawGameOver(sf::RenderWindow &window, Hud &hud, uint8_t winner)
+{
+    if (winner == smashPacket::NO_SLOT)
+        hud.drawMessage(window, "Draw!", "Press Escape to quit", sf::Color::White);
+    else
+        hud.drawMessage(window, playerName(winner) + " wins!", "Press Escape to quit", slotColor(winner));
+}
+
 int main(int ac, char **av)
 {
     // usage: ./r-type_client [host] [port]
@@ -233,10 +265,7 @@ int main(int ac, char **av)
         return 1;
     Hud hud(font);
     Controls controls;
-<<<<<<< Updated upstream
-=======
     CharacterSelect selector;
->>>>>>> Stashed changes
 
     // without sprites, the players are drawn as rectangles
     SpriteRenderer sprites;
@@ -250,11 +279,11 @@ int main(int ac, char **av)
     bool paused = false;
     std::optional<Snapshot> snapshot;
 
+    // game over: set once a player has no life left
+    bool gameOver = false;
+    uint8_t winner = smashPacket::NO_SLOT;
+
     sf::Clock retryClock;
-<<<<<<< Updated upstream
-    sendConnectRequest(network);
-=======
->>>>>>> Stashed changes
 
     while (window.isOpen()) {
         while (const auto event = window.pollEvent()) {
@@ -267,12 +296,9 @@ int main(int ac, char **av)
                     controls.handleKey(key->code);
                 else if (key->code == sf::Keyboard::Key::Escape)
                     window.close();
-<<<<<<< Updated upstream
-=======
                 else if (connection == ConnectionState::CHOOSING)
                     selector.handleKey(key->code);
->>>>>>> Stashed changes
-                else if (key->code == sf::Keyboard::Key::P)
+                else if (key->code == sf::Keyboard::Key::P && !gameOver)
                     paused = !paused;
                 else if (paused)
                     controls.handleKey(key->code);
@@ -299,12 +325,19 @@ int main(int ac, char **av)
                     connection = ConnectionState::CONNECTED;
                 } else if (opcode == OpCode::CONNECT_REJECT) {
                     connection = ConnectionState::REJECTED;
-                } else if (opcode == OpCode::SNAPSHOT) {
+                } else if (opcode == OpCode::SNAPSHOT && !gameOver) {
+                    // game over: the last image of the match stays on screen
                     snapshot = smashPacket::readSnapshot(packet);
                 }
             } catch (const std::exception &) {
                 // a broken packet is ignored
             }
+        }
+
+        // game over: the server has no KO yet, the client ends the match itself
+        if (!gameOver && snapshot && findWinner(*snapshot, winner)) {
+            gameOver = true;
+            paused = false;
         }
 
         // after a match, the player has to be ready again
@@ -326,10 +359,10 @@ int main(int ac, char **av)
         }
 
         // every frame, also tells the server that we are still here
-        // in pause no button is sent so the player stays still
+        // in pause or after the game over no button is sent so the player stays still
         if (connection == ConnectionState::CONNECTED) {
             uint8_t buttons = 0;
-            if (!paused)
+            if (!paused && !gameOver)
                 buttons = readButtons(controls, window.hasFocus());
             sendInput(network, buttons);
         }
@@ -344,20 +377,19 @@ int main(int ac, char **av)
 
         // then the HUD over it, with the view of the whole window
         window.setView(hudView(window.getSize()));
-<<<<<<< Updated upstream
-        if (connection == ConnectionState::CONNECTING) {
-=======
         if (connection == ConnectionState::CHOOSING) {
             selector.draw(window, hud, sprites);
         } else if (connection == ConnectionState::CONNECTING) {
->>>>>>> Stashed changes
             hud.drawMessage(window, "Connecting...", host + ":" + std::to_string(port), sf::Color::White);
         } else if (connection == ConnectionState::REJECTED) {
             hud.drawMessage(window, "Connection refused",
                 "Server full or match already started (Escape to quit)", sf::Color::Red);
         } else if (snapshot) {
             drawPlayersHud(window, hud, *snapshot);
-            drawPhase(window, hud, *snapshot);
+            if (gameOver)
+                drawGameOver(window, hud, winner);
+            else
+                drawPhase(window, hud, *snapshot);
             if (paused)
                 controls.draw(window, hud);
         } else {
