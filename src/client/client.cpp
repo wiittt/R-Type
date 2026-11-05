@@ -14,6 +14,10 @@
 #include <optional>
 #include <string>
 #include <vector>
+<<<<<<< Updated upstream
+=======
+#include "client/CharacterSelect.hpp"
+>>>>>>> Stashed changes
 #include "client/ClientMessages.hpp"
 #include "client/Controls.hpp"
 #include "client/Hud.hpp"
@@ -229,20 +233,28 @@ int main(int ac, char **av)
         return 1;
     Hud hud(font);
     Controls controls;
+<<<<<<< Updated upstream
+=======
+    CharacterSelect selector;
+>>>>>>> Stashed changes
 
     // without sprites, the players are drawn as rectangles
     SpriteRenderer sprites;
     if (!sprites.load("assets/sprites/hero_knight"))
         std::cerr << "No player sprites found, rectangles are used" << std::endl;
 
-    ConnectionState connection = ConnectionState::CONNECTING;
+    // the game starts on the character selection, the connection comes after
+    ConnectionState connection = ConnectionState::CHOOSING;
     uint8_t mySlot = smashPacket::NO_SLOT;
     bool ready = false;
     bool paused = false;
     std::optional<Snapshot> snapshot;
 
     sf::Clock retryClock;
+<<<<<<< Updated upstream
     sendConnectRequest(network);
+=======
+>>>>>>> Stashed changes
 
     while (window.isOpen()) {
         while (const auto event = window.pollEvent()) {
@@ -255,11 +267,23 @@ int main(int ac, char **av)
                     controls.handleKey(key->code);
                 else if (key->code == sf::Keyboard::Key::Escape)
                     window.close();
+<<<<<<< Updated upstream
+=======
+                else if (connection == ConnectionState::CHOOSING)
+                    selector.handleKey(key->code);
+>>>>>>> Stashed changes
                 else if (key->code == sf::Keyboard::Key::P)
                     paused = !paused;
                 else if (paused)
                     controls.handleKey(key->code);
             }
+        }
+
+        // the character is chosen: now we connect to the server
+        if (connection == ConnectionState::CHOOSING && selector.isConfirmed()) {
+            connection = ConnectionState::CONNECTING;
+            sendConnectRequest(network);
+            retryClock.restart();
         }
 
         // read every packet sent by the server since the last frame
@@ -320,7 +344,13 @@ int main(int ac, char **av)
 
         // then the HUD over it, with the view of the whole window
         window.setView(hudView(window.getSize()));
+<<<<<<< Updated upstream
         if (connection == ConnectionState::CONNECTING) {
+=======
+        if (connection == ConnectionState::CHOOSING) {
+            selector.draw(window, hud, sprites);
+        } else if (connection == ConnectionState::CONNECTING) {
+>>>>>>> Stashed changes
             hud.drawMessage(window, "Connecting...", host + ":" + std::to_string(port), sf::Color::White);
         } else if (connection == ConnectionState::REJECTED) {
             hud.drawMessage(window, "Connection refused",

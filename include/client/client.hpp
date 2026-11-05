@@ -41,6 +41,7 @@ inline constexpr unsigned int PS_SQUARE = 3;
 inline constexpr unsigned int PS_R1 = 5;
 
 enum class ConnectionState {
+    CHOOSING,
     CONNECTING,
     CONNECTED,
     REJECTED
