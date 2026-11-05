@@ -26,6 +26,19 @@ void sendConnectRequest(engine::net::NetworkClient &network)
     network.send(makePacket(OpCode::CONNECT_REQUEST));
 }
 
+void sendCreateRoom(engine::net::NetworkClient &network)
+{
+    network.send(makePacket(OpCode::CREATE_ROOM));
+}
+
+void sendJoinRoom(engine::net::NetworkClient &network, uint8_t roomId)
+{
+    Packet packet = makePacket(OpCode::JOIN_ROOM);
+
+    packet.encodeAndPushData(roomId);
+    network.send(packet);
+}
+
 void sendReady(engine::net::NetworkClient &network)
 {
     network.send(makePacket(OpCode::PLAYER_READY));

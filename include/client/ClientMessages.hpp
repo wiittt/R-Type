@@ -8,16 +8,12 @@
 #pragma once
 
 #include <cstdint>
+#include "engine/network/NetworkClient.hpp"
 
-namespace engine::net {
-    class NetworkClient;
-}
-
-// the messages of docs/Protocol/Protocol.md that the client sends
-// the engine's NetworkClient carries them, it does not know what they mean
+// messages the client sends to the server, see docs/Protocol.md
 void sendConnectRequest(engine::net::NetworkClient &network);
+void sendCreateRoom(engine::net::NetworkClient &network);
+void sendJoinRoom(engine::net::NetworkClient &network, uint8_t roomId);
 void sendReady(engine::net::NetworkClient &network);
 void sendInput(engine::net::NetworkClient &network, uint8_t buttons);
-
-// tells the server that we leave (the socket stays open: close it after)
 void sendDisconnect(engine::net::NetworkClient &network);

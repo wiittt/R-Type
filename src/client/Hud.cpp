@@ -13,7 +13,8 @@ Hud::Hud(const sf::Font &font) : _font(font)
 
 void Hud::draw(sf::RenderWindow &window, const std::vector<PlayerHudInfo> &players) const
 {
-    sf::Vector2u size = window.getSize();
+    // size of the HUD view, not of the window in pixels
+    sf::Vector2f size = window.getView().getSize();
     float spacing = size.x / static_cast<float>(players.size() + 1);
     float centerY = CARD_MARGIN_TOP + CARD_HEIGHT / 2.f;
 
@@ -61,7 +62,7 @@ void Hud::drawPlayerCard(sf::RenderWindow &window, const PlayerHudInfo &player, 
 void Hud::drawMessage(sf::RenderWindow &window, const std::string &title,
     const std::string &subtitle, sf::Color color) const
 {
-    sf::Vector2f size = sf::Vector2f(window.getSize());
+    sf::Vector2f size = window.getView().getSize();
 
     // dark layer over the whole game
     sf::RectangleShape overlay(size);

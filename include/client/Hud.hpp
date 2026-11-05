@@ -40,10 +40,12 @@ public:
     void drawMessage(sf::RenderWindow &window, const std::string &title,
         const std::string &subtitle, sf::Color color) const;
 
-private:
-    void drawPlayerCard(sf::RenderWindow &window, const PlayerHudInfo &player, sf::Vector2f center) const;
+    // text whose middle is on the given point
     void drawCenteredText(sf::RenderWindow &window, const std::string &message,
         unsigned int size, sf::Color color, sf::Vector2f center) const;
+
+private:
+    void drawPlayerCard(sf::RenderWindow &window, const PlayerHudInfo &player, sf::Vector2f center) const;
 
     const sf::Font &_font;
 };

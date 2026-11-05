@@ -2,8 +2,9 @@ set(TARGET_CLIENT r-type_client)
 
 set(SRC_CLIENT
     ${PROJECT_SOURCE_DIR}/src/client/client.cpp
-    ${PROJECT_SOURCE_DIR}/src/client/Hud.cpp
     ${PROJECT_SOURCE_DIR}/src/client/ClientMessages.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/Controls.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/Hud.cpp
     ${PROJECT_SOURCE_DIR}/src/client/SpriteRenderer.cpp
 )
 
