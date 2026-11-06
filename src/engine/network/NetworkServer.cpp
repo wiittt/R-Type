@@ -96,9 +96,7 @@ void NetworkServer::handleReceive(const asio::error_code &ec, std::size_t bytesR
             if (clientId < 0) {
                 _packetsDropped++;
             } else {
-                std::vector<uint8_t> data(_recvBuffer.begin(), _recvBuffer.begin() + bytesRecvd);
-
-                _packetsQueue.pushToInQueue(Packet(clientId, data));
+                _packetsQueue.pushToInQueue(Packet::fromDatagram(clientId, _recvBuffer.data(), bytesRecvd));
                 _packetsIn++;
                 _bytesIn += bytesRecvd;
             }
@@ -182,22 +180,23 @@ void NetworkServer::sendPendingPackets()
     for (const auto &packet : outgoing) {
         const std::vector<uint8_t> &bytes = packet.getData();
 
-        if (bytes.empty() || bytes.size() > MAX_PACKET_SIZE) {
+        if (bytes.empty() || bytes.size() + SEQUENCE_SIZE > MAX_PACKET_SIZE) {
             _packetsDropped++;
             continue;
         }
 
-        // Les données doivent survivre jusqu'à la fin de l'envoi asynchrone.
-        auto data = std::make_shared<std::vector<uint8_t>>(bytes);
-        int clientId = packet.getClientId();
-
-        asio::post(_ioContext, [this, data, clientId]() {
-            auto it = _idToEndpoint.find(clientId);
+        asio::post(_ioContext, [this, packet]() {
+            auto it = _idToEndpoint.find(packet.getClientId());
 
             if (it == _idToEndpoint.end()) {
                 _packetsDropped++;
                 return;
             }
+            // Numéroté ici, sur le thread réseau : plusieurs threads de jeu envoient au même client
+            ClientEntry &client = _endpointToId.at(it->second);
+            // Les données doivent survivre jusqu'à la fin de l'envoi asynchrone.
+            auto data = std::make_shared<std::vector<uint8_t>>(packet.toDatagram(client.nextSequence++));
+
             _socket.async_send_to(asio::buffer(*data), it->second, [this, data](const asio::error_code &ec, std::size_t bytesSent) {
                     if (ec) {
                         std::cerr << "[NetworkServer] Send error: " << ec.message() << std::endl;
