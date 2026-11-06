@@ -28,6 +28,7 @@
         struct collider      { vec2 size; vec2 offset; };// corps physique, relatif à position
         struct solid         {};                         // marqueur : bloque de tous les côtés
         struct one_way       {};                         // marqueur : bloque seulement par le haut
+        struct drop_through  { float time_left = 0.F; }; // s pendant lesquelles l'entité ignore les one_way
 
         //? Zone d'attaque
         //? NB : les champs de dégâts/recul sont des données de jeu restées ici pour ne pas

@@ -35,6 +35,21 @@
         sparse_array<component::grounded> &,
         sparse_array<component::solid> const &);
 
+    //? Plateformes traversables (one_way) : bloquent seulement une entité qui TOMBE et dont les
+    //? pieds étaient au-dessus du dessus de la plateforme au début du tick. Par le bas, ou
+    //? pendant un drop_through, on passe. Tourne APRÈS move_and_collide_system.
+    void one_way_platform_system(registry &registry,
+        sparse_array<component::position> &,
+        sparse_array<component::velocity> &,
+        sparse_array<component::collider> const &,
+        sparse_array<component::grounded> &,
+        sparse_array<component::one_way> const &,
+        sparse_array<component::drop_through> const &);
+
+    //? Décompte drop_through.time_left vers 0.
+    void drop_through_system(registry &registry,
+        sparse_array<component::drop_through> &);
+
     //? Décompte 'lifetime' à zéro, l'entité est détruite (suppression différée).
     void lifetime_system(registry &registry,
         sparse_array<component::lifetime> &);
@@ -63,7 +78,7 @@
     void register_snapshot_system(registry &);
 
     //? Enregistre les systèmes de physique du moteur dans l'ordre :
-    //? gravité, déplacer-et-résoudre, position, durée de vie, rapport de touches.
+    //? drop_through, gravité, déplacer-et-résoudre, plateformes, position, durée de vie, rapport de touches.
     //? Crée la ressource physics_config si elle n'existe pas déjà.
     void register_engine_systems(registry &);
 

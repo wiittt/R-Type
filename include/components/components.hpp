@@ -19,6 +19,9 @@
 
         constexpr float DEFAULT_RUN_SPEED  = 400.F; // px/s
         constexpr float DEFAULT_JUMP_SPEED = 900.F; // px/s, impulsion vers le haut
+        constexpr float DEFAULT_ACCEL      = 60000.F; // px/s², contrôle du joueur : quasi instantané (run_speed en 1 tick)
+        constexpr float DEFAULT_DRAG       = 1200.F;  // px/s², freinage de l'élan (knockback, planer en l'air)
+        constexpr float DEFAULT_DROP_TIME  = 0.2F;    // s passées à ignorer les plateformes après "bas"
 
         //? Action en cours
         enum class player_state : std::uint8_t { IDLE, ATTACK, SPECIAL_ATTACK, HIT, SHIELD };
@@ -40,6 +43,8 @@
         struct move_stats {
             float run_speed  = DEFAULT_RUN_SPEED;
             float jump_speed = DEFAULT_JUMP_SPEED;
+            float accel      = DEFAULT_ACCEL; // vitesse X vers la vitesse voulue (joueur qui contrôle)
+            float drag       = DEFAULT_DRAG;  // vitesse X vers 0 quand on subit (knockback) ou plane
         };
     }
 
