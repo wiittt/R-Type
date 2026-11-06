@@ -16,7 +16,7 @@ option(SANITIZERS "ASan + UBSan on the tests" OFF)
 # Dependencies installed by conan (see conanfile.txt).
 find_package(asio REQUIRED)
 if(BUILD_CLIENT)
-    find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System)
+    find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System Audio)
 endif()
 find_package(Threads REQUIRED)
 find_package(nlohmann_json REQUIRED)

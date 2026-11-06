@@ -6,6 +6,7 @@
 */
 
 #include "client/Controls.hpp"
+#include <algorithm>
 
 // name of a key as written on the keyboard
 static std::string keyName(sf::Keyboard::Key key)
@@ -44,7 +45,7 @@ void Controls::handleKey(sf::Keyboard::Key key)
 
     // waiting for the new key of the selected action
     if (_waitingForKey) {
-        // Escape cancels and P stays the pause key
+        // Escape cancels and P stays the menu key
         if (key == sf::Keyboard::Key::Escape) {
             _waitingForKey = false;
             return;
@@ -56,13 +57,38 @@ void Controls::handleKey(sf::Keyboard::Key key)
         return;
     }
 
-    // move in the list or choose the action to change
+    // move in the list
     if (key == sf::Keyboard::Key::Up && _selected > 0)
         _selected--;
-    if (key == sf::Keyboard::Key::Down && _selected + 1 < _bindings.size())
+    if (key == sf::Keyboard::Key::Down && _selected + 1 < MENU_LINES)
         _selected++;
-    if (key == sf::Keyboard::Key::Enter)
+
+    // sound: Left and Right change the volume of a volume line
+    if (key == sf::Keyboard::Key::Left)
+        changeVolume(-VOLUME_STEP);
+    if (key == sf::Keyboard::Key::Right)
+        changeVolume(VOLUME_STEP);
+
+    // Enter switches the colorblind option, or waits for the new key of an action
+    if (key != sf::Keyboard::Key::Enter)
+        return;
+    if (_selected == COLORBLIND_LINE)
+        _colorblind = !_colorblind;
+    else if (_selected < KEY_COUNT)
         _waitingForKey = true;
+}
+
+void Controls::changeVolume(int step)
+{
+    int *volume = nullptr;
+
+    if (_selected == MUSIC_LINE)
+        volume = &_musicVolume;
+    if (_selected == EFFECTS_LINE)
+        volume = &_effectsVolume;
+    if (volume == nullptr)
+        return;
+    *volume = std::clamp(*volume + step, 0, 100);
 }
 
 bool Controls::isWaitingForKey() const
@@ -70,33 +96,64 @@ bool Controls::isWaitingForKey() const
     return _waitingForKey;
 }
 
-void Controls::draw(sf::RenderWindow &window, const Hud &hud) const
+bool Controls::isColorblind() const
+{
+    return _colorblind;
+}
+
+int Controls::getMusicVolume() const
+{
+    return _musicVolume;
+}
+
+int Controls::getEffectsVolume() const
+{
+    return _effectsVolume;
+}
+
+void Controls::drawLine(sf::RenderWindow &window, const Hud &hud, std::size_t line,
+    const std::string &name, const std::string &value) const
+{
+    sf::Vector2f size = window.getView().getSize();
+    sf::Color color = sf::Color::White;
+    float y = MENU_TOP + line * MENU_LINE_HEIGHT;
+
+    // the selected line is in yellow
+    if (line == _selected)
+        color = sf::Color::Yellow;
+    hud.drawCenteredText(window, name, 28, color, {size.x / 2.f - MENU_COLUMN_GAP, y});
+    hud.drawCenteredText(window, value, 28, color, {size.x / 2.f + MENU_COLUMN_GAP, y});
+}
+
+void Controls::draw(sf::RenderWindow &window, const Hud &hud, const std::string &title) const
 {
     // size of the HUD view, not of the window in pixels
     sf::Vector2f size = window.getView().getSize();
 
-    // dark layer over the whole game
+    // dark layer over the whole screen
     sf::RectangleShape overlay(size);
     overlay.setFillColor(sf::Color(0, 0, 0, 170));
     window.draw(overlay);
 
-    hud.drawCenteredText(window, "Paused", 56, sf::Color::White, {size.x / 2.f, MENU_TITLE_Y});
+    hud.drawCenteredText(window, title, 56, sf::Color::White, {size.x / 2.f, MENU_TITLE_Y});
 
-    // one line per action: its name and its key, the selected one in yellow
-    for (std::size_t i = 0; i < _bindings.size(); i++) {
-        sf::Color color = sf::Color::White;
+    // one line per action: its name and its key
+    for (std::size_t i = 0; i < KEY_COUNT; i++) {
         std::string key = keyName(_bindings[i].key);
 
-        if (i == _selected) {
-            color = sf::Color::Yellow;
-            if (_waitingForKey)
-                key = "press a key...";
-        }
-        float y = MENU_TOP + i * MENU_LINE_HEIGHT;
-        hud.drawCenteredText(window, _bindings[i].name, 28, color, {size.x / 2.f - MENU_COLUMN_GAP, y});
-        hud.drawCenteredText(window, key, 28, color, {size.x / 2.f + MENU_COLUMN_GAP, y});
+        if (i == _selected && _waitingForKey)
+            key = "press a key...";
+        drawLine(window, hud, i, _bindings[i].name, key);
     }
 
-    hud.drawCenteredText(window, "Up/Down: choose   Enter: change key   P: resume", 20,
-        sf::Color(180, 180, 180), {size.x / 2.f, size.y - 80.f});
+    // the options under the keys
+    std::string colorblind = "OFF";
+    if (_colorblind)
+        colorblind = "ON";
+    drawLine(window, hud, COLORBLIND_LINE, "Colorblind mode", colorblind);
+    drawLine(window, hud, MUSIC_LINE, "Music volume", std::to_string(_musicVolume) + "%");
+    drawLine(window, hud, EFFECTS_LINE, "Effects volume", std::to_string(_effectsVolume) + "%");
+
+    hud.drawCenteredText(window, "Up/Down: choose   Enter: change   Left/Right: volume   P: close", 20,
+        sf::Color(180, 180, 180), {size.x / 2.f, size.y - 60.f});
 }
