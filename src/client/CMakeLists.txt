@@ -20,14 +20,14 @@ set_target_properties(${TARGET_CLIENT}
 
 target_include_directories(${TARGET_CLIENT} PRIVATE ${PROJECT_SOURCE_DIR}/include)
 
-# The network goes through engine_network: no direct Asio here
+# The network goes through engine_network: no direct Asio here.
+# engine_render carries SFML (SFML::Graphics/Window/System come with it).
 target_link_libraries(${TARGET_CLIENT} PRIVATE
     smash_protocol
-    engine_ecs
+    smash_game
+    engine_core
     engine_network
+    engine_render
     Threads::Threads
-    SFML::Graphics
-    SFML::Window
-    SFML::System
     SFML::Audio
 )

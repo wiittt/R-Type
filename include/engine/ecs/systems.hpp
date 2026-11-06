@@ -5,21 +5,15 @@
 ** reference of the systems
 */
 
+#pragma once
+
 #ifndef SYSTEMS_HPP_
     #define SYSTEMS_HPP_
 
-    #pragma once
     #include "engine/ecs/registry.hpp"
     #include "engine/ecs/sparse_array.hpp"
-    #include "components/components.hpp"
-
-    //? Gère inputs action, vitesse horizontale et saut
-    void input_system(registry &,
-        sparse_array<component::input_actions> const &,
-        sparse_array<component::move_stats> const &,
-        sparse_array<component::state> const &,
-        sparse_array<component::grounded> const &,
-        sparse_array<component::velocity> &);
+    #include "engine/components/components.hpp"
+    #include "engine/render/render_components.hpp"
 
     //? Accélération vers le bas (vitesse += g * scale * dt), plafonnée.
     void gravity_system(registry &registry,
@@ -41,6 +35,21 @@
         sparse_array<component::grounded> &,
         sparse_array<component::solid> const &);
 
+    //? Plateformes traversables (one_way) : bloquent seulement une entité qui TOMBE et dont les
+    //? pieds étaient au-dessus du dessus de la plateforme au début du tick. Par le bas, ou
+    //? pendant un drop_through, on passe. Tourne APRÈS move_and_collide_system.
+    void one_way_platform_system(registry &registry,
+        sparse_array<component::position> &,
+        sparse_array<component::velocity> &,
+        sparse_array<component::collider> const &,
+        sparse_array<component::grounded> &,
+        sparse_array<component::one_way> const &,
+        sparse_array<component::drop_through> const &);
+
+    //? Décompte drop_through.time_left vers 0.
+    void drop_through_system(registry &registry,
+        sparse_array<component::drop_through> &);
+
     //? Décompte 'lifetime' à zéro, l'entité est détruite (suppression différée).
     void lifetime_system(registry &registry,
         sparse_array<component::lifetime> &);
@@ -54,12 +63,23 @@
         sparse_array<component::owner> const &,
         sparse_array<component::touches> &);
 
-    //? Enregistre TOUS les composants du catalogue (serveur ET client).
-    void register_components(registry &);
+    //? Copie position dans previous_position (et passe initialized à true).
+    //? Les entités sans previous_position ne sont pas affectées.
+    //? Tourne UNE fois par tick, AVANT les systèmes qui déplacent (sinon previous = current).
+    void snapshot_system(registry & /*reg*/,
+        sparse_array<component::position> const &positions,
+        sparse_array<component::previous_position> &previous_positions);
 
-    //? Enregistre les systèmes du moteur dans l'ordre :
-    //? input, gravité, déplacer-et-résoudre, position, durée de vie, rapport de touches.
-    //? Les systèmes du jeu (combat...) s'ajoutent APRÈS cet appel.
-    void register_physics_systems(registry &);
+    //? Enregistre les composants GÉNÉRIQUES du moteur (+ sprite et previous_position).
+    //? Serveur ET client. Les composants du jeu : register_components (game/game_systems.hpp).
+    void register_engine_components(registry &);
+
+    //? Enregistre seulement snapshot_system. A appeler EN PREMIER dans le tick.
+    void register_snapshot_system(registry &);
+
+    //? Enregistre les systèmes de physique du moteur dans l'ordre :
+    //? drop_through, gravité, déplacer-et-résoudre, plateformes, position, durée de vie, rapport de touches.
+    //? Crée la ressource physics_config si elle n'existe pas déjà.
+    void register_engine_systems(registry &);
 
 #endif /* !SYSTEMS_HPP_ */
