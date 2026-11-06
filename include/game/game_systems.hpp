@@ -31,11 +31,26 @@
         sparse_array<component::grounded> const &,
         sparse_array<component::drop_through> &);
 
+    //? KO : le CENTRE du corps (collider) sort de arena_bounds -> une vie en moins.
+    //? Il reste des vies : réapparition à spawn_point (vitesse 0, dégâts 0, état IDLE,
+    //? previous_position.initialized = false). Sinon : marqueur 'eliminated'.
+    void ko_system(registry &,
+        sparse_array<component::position> &,
+        sparse_array<component::velocity> &,
+        sparse_array<component::collider> const &,
+        sparse_array<component::lives> &,
+        sparse_array<component::spawn_point> const &,
+        sparse_array<component::arena_bounds> const &,
+        sparse_array<component::damage> &,
+        sparse_array<component::state> &,
+        sparse_array<component::previous_position> &);
+
     //? Enregistre TOUS les composants : ceux du moteur + ceux du jeu (serveur ET client).
     void register_components(registry &);
 
     //? Enregistre les systèmes dans l'ordre :
-    //? snapshot, input, drop, drop_through, gravité, déplacer-et-résoudre, position, durée de vie, rapport de touches.
+    //? snapshot, input, drop, drop_through, gravité, déplacer-et-résoudre, plateformes, position,
+    //? durée de vie, rapport de touches, KO.
     //? Les systèmes du jeu (combat...) s'ajoutent APRÈS cet appel.
     void register_physics_systems(registry &);
 
