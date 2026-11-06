@@ -19,6 +19,9 @@
 #include "engine/render/render_components.hpp"
 
 namespace {
+    //? Marge (px) : les pieds comptent comme "au-dessus" s'ils sont à moins de 1 px sous le dessus.
+    constexpr float PLATFORM_TOLERANCE = 1.F;
+
     //? Rectangle monde du corps physique d'une entité.
     auto body_box(vec2 pos, component::collider const &col) -> aabb
     {
@@ -113,6 +116,47 @@ void move_and_collide_system(registry &reg,
     }
 }
 
+void one_way_platform_system(registry &reg,
+    sparse_array<component::position> &positions,
+    sparse_array<component::velocity> &velocities,
+    sparse_array<component::collider> const &colliders,
+    sparse_array<component::grounded> &grounds,
+    sparse_array<component::one_way> const &one_ways,
+    sparse_array<component::drop_through> const &drops)
+{
+    for (auto &&[idx, pos, vel, col, ground] : indexed_zipper(positions, velocities, colliders, grounds)) {
+        if (vel.v.y <= 0.F) {
+            continue;
+        }
+        if (idx < drops.size() && drops[idx] && drops[idx]->time_left > 0.F) {
+            continue;
+        }
+        auto const body = body_box(pos.p, col);
+        auto const previous_bottom = body.bottom - (vel.v.y * reg.dt());
+
+        for (auto &&[other, wpos, wcol, flag] : indexed_zipper(std::as_const(positions), colliders, one_ways)) {
+            auto const wall = body_box(wpos.p, wcol);
+            bool const aligned = body.left < wall.right && body.right > wall.left;
+            bool const crossed = previous_bottom <= wall.top + PLATFORM_TOLERANCE && body.bottom >= wall.top;
+
+            if (other == idx || !aligned || !crossed) {
+                continue;
+            }
+            pos.p.y = wall.top - (col.offset.y + col.size.y);
+            vel.v.y = 0.F;
+            ground.grounded = true;
+            break;
+        }
+    }
+}
+
+void drop_through_system(registry &reg, sparse_array<component::drop_through> &drops)
+{
+    for (auto &&[drop] : zipper(drops)) {
+        drop.time_left = std::max(0.F, drop.time_left - reg.dt());
+    }
+}
+
 void lifetime_system(registry &registry, sparse_array<component::lifetime> &lifetimes)
 {
     for (auto &&[idx, life] : indexed_zipper(lifetimes)) {
@@ -170,6 +214,7 @@ void register_engine_components(registry &reg)
     reg.register_component<component::collider>();
     reg.register_component<component::solid>();
     reg.register_component<component::one_way>();
+    reg.register_component<component::drop_through>();
     reg.register_component<component::hit_box>();
     reg.register_component<component::owner>();
     reg.register_component<component::touches>();
@@ -186,9 +231,12 @@ void register_engine_systems(registry &reg)
     if (!reg.has_resource<physics_config>()) {
         reg.set_resource<physics_config>();
     }
+    reg.add_system<component::drop_through>(drop_through_system);
     reg.add_system<component::velocity, component::gravity_scale>(gravity_system);
     reg.add_system<component::position, component::velocity, component::collider,
         component::grounded, component::solid>(move_and_collide_system);
+    reg.add_system<component::position, component::velocity, component::collider,
+        component::grounded, component::one_way, component::drop_through>(one_way_platform_system);
     reg.add_system<component::position, component::velocity, component::collider>(position_system);
     reg.add_system<component::lifetime>(lifetime_system);
     reg.add_system<component::position, component::hit_box, component::collider,

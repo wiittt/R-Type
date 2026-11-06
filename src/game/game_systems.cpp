@@ -6,7 +6,9 @@
 */
 
 #include <cmath>
+#include <optional>
 #include "engine/ecs/zipper_iterator.hpp"
+#include "engine/physics/aabb.hpp"
 #include "game/game_systems.hpp"
 
 namespace {
@@ -27,7 +29,12 @@ void input_system(registry &reg,
     sparse_array<component::grounded> const &grounds,
     sparse_array<component::velocity> &velocities)
 {
-    for (auto &&[input, speeds, status, ground, vel] : zipper(inputs, stats, states, grounds, velocities)) {
+    auto const &out = reg.get_components<component::eliminated>();
+
+    for (auto &&[idx, input, speeds, status, ground, vel] : indexed_zipper(inputs, stats, states, grounds, velocities)) {
+        if (idx < out.size() && out[idx]) {
+            continue;
+        }
         if (status.state == component::player_state::HIT) {
             vel.v.x = approach(vel.v.x, 0.F, speeds.drag * reg.dt());
             continue;
@@ -58,6 +65,57 @@ void drop_input_system(registry & /*reg*/,
     }
 }
 
+void ko_system(registry &reg,
+    sparse_array<component::position> &positions,
+    sparse_array<component::velocity> &velocities,
+    sparse_array<component::collider> const &colliders,
+    sparse_array<component::lives> &lives,
+    sparse_array<component::spawn_point> const &spawns,
+    sparse_array<component::arena_bounds> const &arenas,
+    sparse_array<component::damage> &damages,
+    sparse_array<component::state> &states,
+    sparse_array<component::previous_position> &previous_positions)
+{
+    std::optional<component::arena_bounds> arena;
+
+    for (auto &&[bounds] : zipper(arenas)) {
+        arena = bounds;
+        break;
+    }
+    if (!arena) {
+        return;
+    }
+    for (auto &&[idx, pos, vel, col, life, spawn] : indexed_zipper(positions, velocities, colliders, lives, spawns)) {
+        if (life.lives <= 0) {
+            continue;
+        }
+        auto const body = make_aabb(aabb_config{.pos=pos.p, .offset=col.offset, .size=col.size});
+        auto const center_x = (body.left + body.right) / 2.F;
+        auto const center_y = (body.top + body.bottom) / 2.F;
+
+        if (center_x >= arena->min.x && center_x <= arena->max.x
+            && center_y >= arena->min.y && center_y <= arena->max.y) {
+            continue;
+        }
+        --life.lives;
+        vel.v = vec2{};
+        if (life.lives <= 0) {
+            reg.add_component_later(registry::entity_from_index(idx), component::eliminated{});
+            continue;
+        }
+        pos.p = spawn.p;
+        if (idx < damages.size() && damages[idx]) {
+            damages[idx]->percentage = 0.F;
+        }
+        if (idx < states.size() && states[idx]) {
+            states[idx]->state = component::player_state::IDLE;
+        }
+        if (idx < previous_positions.size() && previous_positions[idx]) {
+            previous_positions[idx]->initialized = false;
+        }
+    }
+}
+
 void register_components(registry &reg)
 {
     register_engine_components(reg);
@@ -65,6 +123,8 @@ void register_components(registry &reg)
     reg.register_component<component::lives>();
     reg.register_component<component::damage>();
     reg.register_component<component::arena_bounds>();
+    reg.register_component<component::spawn_point>();
+    reg.register_component<component::eliminated>();
     reg.register_component<component::input_actions>();
     reg.register_component<component::move_stats>();
 }
@@ -77,4 +137,7 @@ void register_physics_systems(registry &reg)
     reg.add_system<component::input_actions, component::state, component::grounded,
         component::drop_through>(drop_input_system);
     register_engine_systems(reg);
+    reg.add_system<component::position, component::velocity, component::collider, component::lives,
+        component::spawn_point, component::arena_bounds, component::damage, component::state,
+        component::previous_position>(ko_system);
 }
