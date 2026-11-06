@@ -10,6 +10,7 @@
 
 #include <SFML/Graphics.hpp>
 #include <algorithm>
+#include <cstdint>
 #include <iostream>
 #include <optional>
 #include <string>
@@ -43,6 +44,13 @@ sf::Color spriteTint(uint8_t slot)
 std::string playerName(uint8_t slot)
 {
     return "P" + std::to_string(slot + 1);
+}
+
+// packet numbering: true if the packet number a comes after b
+// the numbers are 16 bits and go back to 0 after 65535, so we look at the difference
+bool isNewer(uint16_t a, uint16_t b)
+{
+    return static_cast<int16_t>(static_cast<uint16_t>(a - b)) > 0;
 }
 
 // join the first room waiting for players, or create one if there is none
@@ -284,6 +292,11 @@ int main(int ac, char **av)
     bool gameOver = false;
     uint8_t winner = smashPacket::NO_SLOT;
 
+    // packet numbering: the last packet received, the snapshot on screen and the packets lost
+    std::optional<uint16_t> lastSequence;
+    uint16_t snapshotSequence = 0;
+    unsigned int lostPackets = 0;
+
     sf::Clock retryClock;
 
     while (window.isOpen()) {
@@ -319,6 +332,15 @@ int main(int ac, char **av)
 
         // read every packet sent by the server since the last frame
         for (Packet &packet : network.receiveAll()) {
+            uint16_t sequence = packet.getSequence();
+
+            // packet numbering: a jump in the numbers means some packets were lost on the way
+            if (!lastSequence || isNewer(sequence, *lastSequence)) {
+                if (lastSequence)
+                    lostPackets += static_cast<uint16_t>(sequence - *lastSequence) - 1;
+                lastSequence = sequence;
+            }
+
             try {
                 OpCode opcode = packet.decodeData<OpCode>();
 
@@ -331,8 +353,12 @@ int main(int ac, char **av)
                 } else if (opcode == OpCode::CONNECT_REJECT) {
                     connection = ConnectionState::REJECTED;
                 } else if (opcode == OpCode::SNAPSHOT && !gameOver) {
+                    // packet numbering: a late or duplicated snapshot is older than the one on screen
                     // game over: the last image of the match stays on screen
-                    snapshot = smashPacket::readSnapshot(packet);
+                    if (!snapshot || isNewer(sequence, snapshotSequence)) {
+                        snapshot = smashPacket::readSnapshot(packet);
+                        snapshotSequence = sequence;
+                    }
                 }
             } catch (const std::exception &) {
                 // a broken packet is ignored
@@ -407,6 +433,8 @@ int main(int ac, char **av)
         window.display();
     }
 
+    // packet numbering: how many packets the network lost during the game
+    std::cout << "Packets lost: " << lostPackets << std::endl;
     sendDisconnect(network);
     network.close();
     return 0;
