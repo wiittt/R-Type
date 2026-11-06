@@ -41,7 +41,7 @@ void NetworkClient::send(const Packet &packet)
         return;
 
     asio::error_code error;
-    _socket.send_to(asio::buffer(packet.getData()), _server, 0, error);
+    _socket.send_to(asio::buffer(packet.toDatagram(_nextSequence++)), _server, 0, error);
     if (error)
         std::cerr << "[NetworkClient] Send error: " << error.message() << std::endl;
 }
@@ -63,10 +63,9 @@ std::vector<Packet> NetworkClient::receiveAll()
         if (error)
             break;
         // only keep packets from our server
-        if (sender != _server || size == 0)
+        if (sender != _server || size < MIN_PACKET_SIZE)
             continue;
-        data.resize(size);
-        packets.emplace_back(0, data);
+        packets.push_back(Packet::fromDatagram(0, data.data(), size));
     }
     return packets;
 }

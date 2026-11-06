@@ -24,6 +24,18 @@ constexpr size_t PACKET_SUCCESS = 0;
 // Sous le MTU (1500 octets) pour éviter la fragmentation IP. Même limite pour le client et le serveur.
 constexpr size_t MAX_PACKET_SIZE = 1400;
 
+// Chaque datagramme commence par son numéro de séquence (u16), ajouté et retiré par le moteur
+constexpr size_t SEQUENCE_SIZE = sizeof(uint16_t);
+constexpr size_t MIN_PACKET_SIZE = SEQUENCE_SIZE + 1;
+
+// true si a a été envoyé après b. Le compteur repart à 0 après 65535 : on compare la distance
+inline bool isNewerSequence(uint16_t a, uint16_t b)
+{
+    uint16_t distance = static_cast<uint16_t>(a - b);
+
+    return distance != 0 && distance < 0x8000;
+}
+
 // Les octets d'un datagramme et le client qui l'envoie / le reçoit.
 // Ce que contiennent les octets dépend du jeu (pour le Smash : protocol/Protocol.hpp).
 class Packet {
@@ -45,14 +57,20 @@ class Packet {
         int getClientId() const;
         void setClientId(int clientId);
         const std::vector<uint8_t> &getData() const;
+        uint16_t getSequence() const; // celui du datagramme reçu
         size_t getOffset() const;
         void resetOffset();
         void clear();
+
+        // Datagramme = numéro de séquence + données. fromDatagram throw si size < SEQUENCE_SIZE
+        std::vector<uint8_t> toDatagram(uint16_t sequence) const;
+        static Packet fromDatagram(int clientId, const uint8_t *datagram, size_t size);
 
     private:
         int _clientId;
         std::vector<uint8_t> _data;
         size_t _offset;
+        uint16_t _sequence = 0;
 };
 
 template <typename T>

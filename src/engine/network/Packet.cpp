@@ -42,6 +42,27 @@ std::string engine::net::Packet::decodeStr()
 }
 
 
+// Datagrams
+std::vector<uint8_t> engine::net::Packet::toDatagram(uint16_t sequence) const
+{
+    std::vector<uint8_t> datagram(SEQUENCE_SIZE);
+
+    std::memcpy(datagram.data(), &sequence, SEQUENCE_SIZE);
+    datagram.insert(datagram.end(), _data.begin(), _data.end());
+    return datagram;
+}
+
+engine::net::Packet engine::net::Packet::fromDatagram(int clientId, const uint8_t *datagram, size_t size)
+{
+    if (size < SEQUENCE_SIZE)
+        throw std::runtime_error("Data Packet Error: datagram too short.");
+    Packet packet(clientId, std::vector<uint8_t>(datagram + SEQUENCE_SIZE, datagram + size));
+
+    std::memcpy(&packet._sequence, datagram, SEQUENCE_SIZE);
+    return packet;
+}
+
+
 // getters
 int engine::net::Packet::getClientId() const
 {
@@ -51,6 +72,11 @@ int engine::net::Packet::getClientId() const
 const std::vector<uint8_t> &engine::net::Packet::getData() const
 {
     return _data;
+}
+
+uint16_t engine::net::Packet::getSequence() const
+{
+    return _sequence;
 }
 
 size_t engine::net::Packet::getOffset() const
