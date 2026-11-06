@@ -2,6 +2,7 @@ set(TARGET_CLIENT r-type_client)
 
 set(SRC_CLIENT
     ${PROJECT_SOURCE_DIR}/src/client/client.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/Audio.cpp
     ${PROJECT_SOURCE_DIR}/src/client/CharacterSelect.cpp
     ${PROJECT_SOURCE_DIR}/src/client/ClientMessages.cpp
     ${PROJECT_SOURCE_DIR}/src/client/Controls.cpp
@@ -28,4 +29,5 @@ target_link_libraries(${TARGET_CLIENT} PRIVATE
     SFML::Graphics
     SFML::Window
     SFML::System
+    SFML::Audio
 )
