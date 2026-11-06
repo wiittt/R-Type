@@ -276,6 +276,7 @@ int main(int ac, char **av)
     ConnectionState connection = ConnectionState::CHOOSING;
     uint8_t mySlot = smashPacket::NO_SLOT;
     bool ready = false;
+    // settings: true while the key menu is open (pause in game, settings at launch)
     bool paused = false;
     std::optional<Snapshot> snapshot;
 
@@ -286,6 +287,10 @@ int main(int ac, char **av)
     sf::Clock retryClock;
 
     while (window.isOpen()) {
+        // settings: the menu can be opened on the selection screen and in game
+        bool canOpenMenu = (connection == ConnectionState::CHOOSING || connection == ConnectionState::CONNECTED)
+            && !gameOver;
+
         while (const auto event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>())
                 window.close();
@@ -296,12 +301,12 @@ int main(int ac, char **av)
                     controls.handleKey(key->code);
                 else if (key->code == sf::Keyboard::Key::Escape)
                     window.close();
-                else if (connection == ConnectionState::CHOOSING)
-                    selector.handleKey(key->code);
-                else if (key->code == sf::Keyboard::Key::P && !gameOver)
+                else if (key->code == sf::Keyboard::Key::P && canOpenMenu)
                     paused = !paused;
                 else if (paused)
                     controls.handleKey(key->code);
+                else if (connection == ConnectionState::CHOOSING)
+                    selector.handleKey(key->code);
             }
         }
 
@@ -379,6 +384,9 @@ int main(int ac, char **av)
         window.setView(hudView(window.getSize()));
         if (connection == ConnectionState::CHOOSING) {
             selector.draw(window, hud, sprites);
+            // settings: the key menu over the selection screen
+            if (paused)
+                controls.draw(window, hud, "Settings");
         } else if (connection == ConnectionState::CONNECTING) {
             hud.drawMessage(window, "Connecting...", host + ":" + std::to_string(port), sf::Color::White);
         } else if (connection == ConnectionState::REJECTED) {
@@ -391,7 +399,7 @@ int main(int ac, char **av)
             else
                 drawPhase(window, hud, *snapshot);
             if (paused)
-                controls.draw(window, hud);
+                controls.draw(window, hud, "Paused");
         } else {
             hud.drawMessage(window, "Connected as " + playerName(mySlot),
                 "Waiting for the server...", slotColor(mySlot));

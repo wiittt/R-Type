@@ -91,6 +91,6 @@ void CharacterSelect::draw(sf::RenderWindow &window, const Hud &hud, SpriteRende
             {centerX, SELECT_CARD_TOP + SELECT_CARD_HEIGHT - 40.f});
     }
 
-    hud.drawCenteredText(window, "Left/Right: choose   Enter: confirm", 20,
+    hud.drawCenteredText(window, "Left/Right: choose   Enter: confirm   P: settings", 20,
         sf::Color(180, 180, 180), {size.x / 2.f, size.y - 60.f});
 }
