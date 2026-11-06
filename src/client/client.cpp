@@ -10,10 +10,12 @@
 
 #include <SFML/Graphics.hpp>
 #include <algorithm>
+#include <cstdint>
 #include <iostream>
 #include <optional>
 #include <string>
 #include <vector>
+#include "client/CharacterSelect.hpp"
 #include "client/ClientMessages.hpp"
 #include "client/Controls.hpp"
 #include "client/Hud.hpp"
@@ -44,6 +46,13 @@ std::string playerName(uint8_t slot)
     return "P" + std::to_string(slot + 1);
 }
 
+// packet numbering: true if the packet number a comes after b
+// the numbers are 16 bits and go back to 0 after 65535, so we look at the difference
+bool isNewer(uint16_t a, uint16_t b)
+{
+    return static_cast<int16_t>(static_cast<uint16_t>(a - b)) > 0;
+}
+
 // join the first room waiting for players, or create one if there is none
 void chooseRoom(engine::net::NetworkClient &network, const std::vector<RoomInfo> &rooms)
 {
@@ -54,6 +63,32 @@ void chooseRoom(engine::net::NetworkClient &network, const std::vector<RoomInfo>
         }
     }
     sendCreateRoom(network);
+}
+
+// game over: the match ends when a player has no life left, the one still alive wins
+// true when the match is over, winner is his slot or NO_SLOT for a draw
+bool findWinner(const Snapshot &snapshot, uint8_t &winner)
+{
+    bool someoneOut = false;
+    int alive = 0;
+
+    winner = smashPacket::NO_SLOT;
+    // alone in the room: nobody to win against
+    if (snapshot.players.size() < 2)
+        return false;
+    for (const PlayerInfo &player : snapshot.players) {
+        if (player.lives == 0) {
+            someoneOut = true;
+            continue;
+        }
+        alive++;
+        winner = player.slot;
+    }
+    if (!someoneOut)
+        return false;
+    if (alive != 1)
+        winner = smashPacket::NO_SLOT;
+    return true;
 }
 
 // PS5 controller buttons held down, nothing if no controller is plugged
@@ -207,6 +242,15 @@ void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot)
         hud.drawMessage(window, playerName(snapshot.winner) + " wins!", "", slotColor(snapshot.winner));
 }
 
+// game over: end screen when a player has no life left
+void drawGameOver(sf::RenderWindow &window, Hud &hud, uint8_t winner)
+{
+    if (winner == smashPacket::NO_SLOT)
+        hud.drawMessage(window, "Draw!", "Press Escape to quit", sf::Color::White);
+    else
+        hud.drawMessage(window, playerName(winner) + " wins!", "Press Escape to quit", slotColor(winner));
+}
+
 int main(int ac, char **av)
 {
     // usage: ./r-type_client [host] [port]
@@ -229,22 +273,37 @@ int main(int ac, char **av)
         return 1;
     Hud hud(font);
     Controls controls;
+    CharacterSelect selector;
 
     // without sprites, the players are drawn as rectangles
     SpriteRenderer sprites;
     if (!sprites.load("assets/sprites/hero_knight"))
         std::cerr << "No player sprites found, rectangles are used" << std::endl;
 
-    ConnectionState connection = ConnectionState::CONNECTING;
+    // the game starts on the character selection, the connection comes after
+    ConnectionState connection = ConnectionState::CHOOSING;
     uint8_t mySlot = smashPacket::NO_SLOT;
     bool ready = false;
+    // settings: true while the key menu is open (pause in game, settings at launch)
     bool paused = false;
     std::optional<Snapshot> snapshot;
 
+    // game over: set once a player has no life left
+    bool gameOver = false;
+    uint8_t winner = smashPacket::NO_SLOT;
+
+    // packet numbering: the last packet received, the snapshot on screen and the packets lost
+    std::optional<uint16_t> lastSequence;
+    uint16_t snapshotSequence = 0;
+    unsigned int lostPackets = 0;
+
     sf::Clock retryClock;
-    sendConnectRequest(network);
 
     while (window.isOpen()) {
+        // settings: the menu can be opened on the selection screen and in game
+        bool canOpenMenu = (connection == ConnectionState::CHOOSING || connection == ConnectionState::CONNECTED)
+            && !gameOver;
+
         while (const auto event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>())
                 window.close();
@@ -255,15 +314,33 @@ int main(int ac, char **av)
                     controls.handleKey(key->code);
                 else if (key->code == sf::Keyboard::Key::Escape)
                     window.close();
-                else if (key->code == sf::Keyboard::Key::P)
+                else if (key->code == sf::Keyboard::Key::P && canOpenMenu)
                     paused = !paused;
                 else if (paused)
                     controls.handleKey(key->code);
+                else if (connection == ConnectionState::CHOOSING)
+                    selector.handleKey(key->code);
             }
+        }
+
+        // the character is chosen: now we connect to the server
+        if (connection == ConnectionState::CHOOSING && selector.isConfirmed()) {
+            connection = ConnectionState::CONNECTING;
+            sendConnectRequest(network);
+            retryClock.restart();
         }
 
         // read every packet sent by the server since the last frame
         for (Packet &packet : network.receiveAll()) {
+            uint16_t sequence = packet.getSequence();
+
+            // packet numbering: a jump in the numbers means some packets were lost on the way
+            if (!lastSequence || isNewer(sequence, *lastSequence)) {
+                if (lastSequence)
+                    lostPackets += static_cast<uint16_t>(sequence - *lastSequence) - 1;
+                lastSequence = sequence;
+            }
+
             try {
                 OpCode opcode = packet.decodeData<OpCode>();
 
@@ -275,12 +352,23 @@ int main(int ac, char **av)
                     connection = ConnectionState::CONNECTED;
                 } else if (opcode == OpCode::CONNECT_REJECT) {
                     connection = ConnectionState::REJECTED;
-                } else if (opcode == OpCode::SNAPSHOT) {
-                    snapshot = smashPacket::readSnapshot(packet);
+                } else if (opcode == OpCode::SNAPSHOT && !gameOver) {
+                    // packet numbering: a late or duplicated snapshot is older than the one on screen
+                    // game over: the last image of the match stays on screen
+                    if (!snapshot || isNewer(sequence, snapshotSequence)) {
+                        snapshot = smashPacket::readSnapshot(packet);
+                        snapshotSequence = sequence;
+                    }
                 }
             } catch (const std::exception &) {
                 // a broken packet is ignored
             }
+        }
+
+        // game over: the server has no KO yet, the client ends the match itself
+        if (!gameOver && snapshot && findWinner(*snapshot, winner)) {
+            gameOver = true;
+            paused = false;
         }
 
         // after a match, the player has to be ready again
@@ -302,10 +390,10 @@ int main(int ac, char **av)
         }
 
         // every frame, also tells the server that we are still here
-        // in pause no button is sent so the player stays still
+        // in pause or after the game over no button is sent so the player stays still
         if (connection == ConnectionState::CONNECTED) {
             uint8_t buttons = 0;
-            if (!paused)
+            if (!paused && !gameOver)
                 buttons = readButtons(controls, window.hasFocus());
             sendInput(network, buttons);
         }
@@ -320,16 +408,24 @@ int main(int ac, char **av)
 
         // then the HUD over it, with the view of the whole window
         window.setView(hudView(window.getSize()));
-        if (connection == ConnectionState::CONNECTING) {
+        if (connection == ConnectionState::CHOOSING) {
+            selector.draw(window, hud, sprites);
+            // settings: the key menu over the selection screen
+            if (paused)
+                controls.draw(window, hud, "Settings");
+        } else if (connection == ConnectionState::CONNECTING) {
             hud.drawMessage(window, "Connecting...", host + ":" + std::to_string(port), sf::Color::White);
         } else if (connection == ConnectionState::REJECTED) {
             hud.drawMessage(window, "Connection refused",
                 "Server full or match already started (Escape to quit)", sf::Color::Red);
         } else if (snapshot) {
             drawPlayersHud(window, hud, *snapshot);
-            drawPhase(window, hud, *snapshot);
+            if (gameOver)
+                drawGameOver(window, hud, winner);
+            else
+                drawPhase(window, hud, *snapshot);
             if (paused)
-                controls.draw(window, hud);
+                controls.draw(window, hud, "Paused");
         } else {
             hud.drawMessage(window, "Connected as " + playerName(mySlot),
                 "Waiting for the server...", slotColor(mySlot));
@@ -337,6 +433,8 @@ int main(int ac, char **av)
         window.display();
     }
 
+    // packet numbering: how many packets the network lost during the game
+    std::cout << "Packets lost: " << lostPackets << std::endl;
     sendDisconnect(network);
     network.close();
     return 0;

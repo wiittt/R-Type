@@ -19,6 +19,7 @@ struct Player {
     uint8_t slot = 0;       // 0 to 3: color and place on the HUD
     bool ready = false;
     uint8_t buttons = 0;    // last PLAYER_INPUT, smashPacket::Button bitmask
+    std::optional<uint16_t> lastInputSequence; // empty until its first PLAYER_INPUT in this room
     bool facingLeft = false;
     bool attackHeld = false; // ATTACK was down last tick: one press, one attack
     bool specialHeld = false; // same for SPECIAL: one press, one projectile

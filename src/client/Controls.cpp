@@ -44,7 +44,7 @@ void Controls::handleKey(sf::Keyboard::Key key)
 
     // waiting for the new key of the selected action
     if (_waitingForKey) {
-        // Escape cancels and P stays the pause key
+        // Escape cancels and P stays the menu key
         if (key == sf::Keyboard::Key::Escape) {
             _waitingForKey = false;
             return;
@@ -70,17 +70,17 @@ bool Controls::isWaitingForKey() const
     return _waitingForKey;
 }
 
-void Controls::draw(sf::RenderWindow &window, const Hud &hud) const
+void Controls::draw(sf::RenderWindow &window, const Hud &hud, const std::string &title) const
 {
     // size of the HUD view, not of the window in pixels
     sf::Vector2f size = window.getView().getSize();
 
-    // dark layer over the whole game
+    // dark layer over the whole screen
     sf::RectangleShape overlay(size);
     overlay.setFillColor(sf::Color(0, 0, 0, 170));
     window.draw(overlay);
 
-    hud.drawCenteredText(window, "Paused", 56, sf::Color::White, {size.x / 2.f, MENU_TITLE_Y});
+    hud.drawCenteredText(window, title, 56, sf::Color::White, {size.x / 2.f, MENU_TITLE_Y});
 
     // one line per action: its name and its key, the selected one in yellow
     for (std::size_t i = 0; i < _bindings.size(); i++) {
@@ -97,6 +97,6 @@ void Controls::draw(sf::RenderWindow &window, const Hud &hud) const
         hud.drawCenteredText(window, key, 28, color, {size.x / 2.f + MENU_COLUMN_GAP, y});
     }
 
-    hud.drawCenteredText(window, "Up/Down: choose   Enter: change key   P: resume", 20,
+    hud.drawCenteredText(window, "Up/Down: choose   Enter: change key   P: close", 20,
         sf::Color(180, 180, 180), {size.x / 2.f, size.y - 80.f});
 }

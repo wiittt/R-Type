@@ -6,7 +6,7 @@ For what is inside the packets (opcodes, snapshot), see [Protocol](../Protocol/P
 
 | Engine (`engine_network`, `include/engine/network/`) | Game |
 |---|---|
-| `Packet`: bytes + `clientId`, encode / decode | `protocol/Protocol.hpp`: opcodes, `Snapshot`, `Button` |
+| `Packet`: bytes + `clientId` + sequence number, encode / decode | `protocol/Protocol.hpp`: opcodes, `Snapshot`, `Button` |
 | `PacketsQueue`: thread-safe queue | `SmashServer`: what each opcode does |
 | `NetworkServer`: UDP server, network thread, address ↔ `clientId` table | `client/ClientMessages.hpp`: the messages the client sends |
 | `NetworkClient`: UDP client for one server | `SmashRoomRules`: lobby opcodes, limits and join rule given to `RoomManager` |
@@ -15,6 +15,30 @@ For what is inside the packets (opcodes, snapshot), see [Protocol](../Protocol/P
 Everything is in the `engine::net` namespace. In CMake, only `engine_network` links Asio; `r-type_client` and `r-type_server` link `engine_network`.
 
 Code: [Packet.hpp](../../include/engine/network/Packet.hpp), [PacketsQueue.hpp](../../include/engine/network/PacketsQueue.hpp), [NetworkServer.hpp](../../include/engine/network/NetworkServer.hpp), [NetworkClient.hpp](../../include/engine/network/NetworkClient.hpp)
+
+## Sequence numbers
+
+The engine puts a 2-byte sequence number in front of every datagram, in both directions, and removes it on arrival. It knows nothing about the game's messages, so the game never writes or reads these bytes: `Packet::getData()` and `decodeData()` start at the game's own data.
+
+```cpp
+for (engine::net::Packet &packet : network.receiveAll()) {
+    // the game can drop what arrived too late, only for the messages where it makes sense
+    if (engine::net::isNewerSequence(packet.getSequence(), lastSequence))
+        lastSequence = packet.getSequence();
+}
+```
+
+| What | Where |
+|---|---|
+| `Packet::toDatagram()`, `Packet::fromDatagram()` | Add and remove the number |
+| `isNewerSequence(a, b)` | Compares two numbers, handles the counter going back to 0 after 65535 |
+| `Packet::getSequence()` | The number of a received packet. A packet the game builds itself has 0 |
+| `ClientEntry::nextSequence` | Counter of the server, one per client |
+| `NetworkClient::_nextSequence` | Counter of the client |
+
+The engine does not drop late or duplicated packets itself: whether that is right depends on the message. A late input is useless, but a late "player left" still has to be read. The rules used by the Smash game are in [Protocol](../Protocol/Protocol.md#sequence-numbers).
+
+On the server, the number is written on the network thread, when the datagram leaves. Several threads can send to the same client (the `RoomManager` and a room), so numbering there means the numbers follow the real sending order, with no mutex around the counter.
 
 ## Server
 
@@ -73,9 +97,9 @@ The ID table is only used by the network thread. `sendPendingPackets()` and `rem
 
 | Rule | Why |
 |---|---|
-| A datagram must be 1 to 1400 bytes (`MAX_PACKET_SIZE`, in `Packet.hpp`) | 1400 stays under the usual 1500-byte MTU, so packets are never split by IP. The client uses the same limit. |
+| A datagram must be 3 to 1400 bytes (`MIN_PACKET_SIZE`, `MAX_PACKET_SIZE`, in `Packet.hpp`) | 3 is the sequence number + at least 1 byte of data. 1400 stays under the usual 1500-byte MTU, so packets are never split by IP. The client uses the same limits. |
 | The receive buffer is 1401 bytes | On Linux, a datagram bigger than the buffer is silently cut. If 1401 bytes arrive, it was too big, so it is dropped. |
-| Outgoing packets that are empty or over 1400 bytes are not sent | Same limit in both directions. |
+| Outgoing packets that are empty, or over 1400 bytes with their sequence number, are not sent | Same limit in both directions. |
 | `connection_reset` and `message_size` errors are ignored | Windows reports them when a client closes or sends a datagram that is too big. They are not real failures. |
 
 A dropped packet only increases `packetsDropped`: the server keeps running. The network thread also catches exceptions, so one bad packet cannot crash the server.

@@ -14,7 +14,7 @@
 #include "client/Hud.hpp"
 #include "client/client.hpp"
 
-// place of the pause menu on the screen
+// place of the menu on the screen
 inline constexpr float MENU_TITLE_Y = 150.f;
 inline constexpr float MENU_TOP = 260.f;
 inline constexpr float MENU_LINE_HEIGHT = 45.f;
@@ -27,7 +27,8 @@ struct KeyBinding {
     uint8_t button;
 };
 
-// keys of the player and the pause menu to change them
+// keys of the player and the menu to change them
+// the same menu is used for the pause and for the settings at launch
 class Controls {
 public:
     Controls();
@@ -35,14 +36,14 @@ public:
     // one bit per action whose key is held down
     uint8_t readKeyboard() const;
 
-    // a key pressed in the pause menu: move, choose or set a key
+    // a key pressed in the menu: move, choose or set a key
     void handleKey(sf::Keyboard::Key key);
 
     // true while the menu waits for the new key of an action
     bool isWaitingForKey() const;
 
-    // the pause menu over the game
-    void draw(sf::RenderWindow &window, const Hud &hud) const;
+    // the menu over the screen, with its title ("Paused", "Settings")
+    void draw(sf::RenderWindow &window, const Hud &hud, const std::string &title) const;
 
 private:
     std::array<KeyBinding, 6> _bindings;

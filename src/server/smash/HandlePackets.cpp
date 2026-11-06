@@ -47,7 +47,11 @@ void SmashServer::handlePacket(engine::net::Packet &packet)
             player.ready = true;
             break;
         case smashPacket::OpCode::PLAYER_INPUT:
+            // UDP can reorder or duplicate: an old input must not replace a newer one
+            if (player.lastInputSequence && !engine::net::isNewerSequence(packet.getSequence(), *player.lastInputSequence))
+                break;
             player.buttons = packet.decodeData<uint8_t>();
+            player.lastInputSequence = packet.getSequence();
             break;
         default:
             break;
