@@ -170,6 +170,7 @@ void register_engine_components(registry &reg)
     reg.register_component<component::collider>();
     reg.register_component<component::solid>();
     reg.register_component<component::one_way>();
+    reg.register_component<component::drop_through>();
     reg.register_component<component::hit_box>();
     reg.register_component<component::owner>();
     reg.register_component<component::touches>();
