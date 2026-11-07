@@ -38,7 +38,6 @@ void SmashServer::handlePacket(engine::net::Packet &packet)
     }
     Player &player = _players[clientId];
 
-    player.lastSeen = std::chrono::steady_clock::now();
     switch (opcode) {
         case smashPacket::OpCode::DISCONNECT:
             removePlayer(clientId, "left");
@@ -61,14 +60,16 @@ void SmashServer::handlePacket(engine::net::Packet &packet)
 void SmashServer::onConnect(int clientId)
 {
     if (_players.count(clientId) != 0) {
-        Player &player = _players[clientId];
-
-        player.lastSeen = std::chrono::steady_clock::now();
-        send(clientId, smashPacket::OpCode::CONNECT_ACCEPT, player.slot);
+        send(clientId, smashPacket::OpCode::CONNECT_ACCEPT, _players[clientId].slot);
         return;
     }
     int slot = findFreeSlot();
     if (slot == -1 || _phase != smashPacket::MatchPhase::WAITING) {
+        // The RoomManager let it in, but the match started meanwhile: it must put the client back in the lobby
+        engine::net::Packet refused(clientId);
+
+        refused.encodeAndPushData(smashPacket::OpCode::DISCONNECT); // SmashRoomRules::ROOM_LEAVE
+        _roomQueue.pushToOutQueue(refused);
         send(clientId, smashPacket::OpCode::CONNECT_REJECT);
         return;
     }

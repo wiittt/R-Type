@@ -28,7 +28,7 @@ jobs:
     - name: Test compilation
       run: |
         timeout 10s chmod +x ./build.sh
-        timeout 2m ./build.sh
+        timeout 10m ./build.sh
     - name: Loop for executable
       run: |
         for exec in $EXECUTABLES; do

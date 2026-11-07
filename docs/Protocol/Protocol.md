@@ -182,6 +182,7 @@ WAITING ──► COUNTDOWN ──► FIGHTING ──► ROUND_OVER ──► FI
 
 - **WAITING:** players can join. Each player presses a key to send PLAYER_READY. The match starts when at least 2 players are in the room and all of them are ready.
 - **COUNTDOWN** (3 s, inputs ignored) then **FIGHTING:** nobody can join the room any more. `timeLeft` in SNAPSHOT gives the seconds left.
+- **Falling rocks** (arena event, FIGHTING only): every 4 s, a 50x50 ROCK entity appears just above the screen, at a random x over the stage, and falls. It hits the players it touches (+10 %, knocked away from the rock), then breaks on the first thing it touches: a player or the stage. A rock hit gives nobody the KO. The rocks still falling are removed when the match ends.
 - **ROUND_OVER:** not used yet, a match is one round.
 - **MATCH_OVER:** the match has a winner (`winner` in SNAPSHOT, `0xFF` for a draw). After 5 s the room goes back to WAITING, and players MUST send PLAYER_READY again for the next match.
 
@@ -473,7 +474,7 @@ Example: the player in slot 1 knocked out by slot 0 with 2 lives left gives `40 
 
 ### Buttons
 
-`buttons` in PLAYER_INPUT. A bit is 1 while the button is held down. Bits 6 and 7 MUST be 0.
+`buttons` in PLAYER_INPUT. A bit is 1 while the button is held down. Bit 7 MUST be 0.
 
 | Bit | Value | Button | Default key |
 |---|---|---|---|
@@ -482,7 +483,8 @@ Example: the player in slot 1 knocked out by slot 0 with 2 lives left gives `40 
 | 2 | `0x04` | JUMP | Up arrow |
 | 3 | `0x08` | ATTACK (melee) | X |
 | 4 | `0x10` | SPECIAL (ranged) | C |
-| 5 | `0x20` | SHIELD | V |
+| 5 | `0x20` | SHIELD (held on the ground) | V |
+| 6 | `0x40` | DOWN (drop through a one-way platform) | |
 
 These are the keys of our client. Keys are chosen by the client and are not part of the protocol.
 
@@ -501,9 +503,9 @@ These are the keys of our client. Keys are chosen by the client and are not part
 | Value | Name | |
 |---|---|---|
 | 0 | PLAYER | A character. `slot` is its player |
-| 1 | PLATFORM | Solid ground |
+| 1 | PLATFORM | Ground. The stage is solid. The smaller platform in the middle is one-way: characters jump through it from below, land on it from above, and drop through it with DOWN. Projectiles fly through it, rocks break on it |
 | 2 | PROJECTILE | A ranged attack. `slot` is the player who shot it |
-| 3 | ROCK | A falling rock (arena event) |
+| 3 | ROCK | A falling rock (arena event). `slot` is `0xFF`. See [Match](#match) |
 
 ### Entity state
 
@@ -515,7 +517,7 @@ These are the keys of our client. Keys are chosen by the client and are not part
 | 3 | ATTACK | Melee attack |
 | 4 | SPECIAL | Shooting a projectile |
 | 5 | HIT | Stunned after being hit |
-| 6 | SHIELD | Shielding |
+| 6 | SHIELD | Shielding on the ground: does not move or attack, every hit is blocked. See [Match rules](../Server/Rules.md#shield) |
 
 ## 8. Timing and reliability
 
@@ -546,10 +548,10 @@ The server only knows a client is alive because it receives datagrams from it.
 
 | Where the client is | Removed after this long without a datagram |
 |---|---|
-| In a room | 3 s. The other players receive PLAYER_LEFT |
+| In a room | 5 s. The other players receive PLAYER_LEFT |
 | In the lobby | 5 s |
 
-A player removed from its room by the timeout is not in the game any more. Its next PLAYER_INPUTs are ignored until it sends JOIN_ROOM again.
+A shorter silence (a lag spike, for example) does not take the player out of its match. A client removed by the timeout is forgotten by the server: to come back, it starts again with CONNECT_REQUEST.
 
 ## 9. Errors and robustness
 
@@ -560,7 +562,7 @@ The server never trusts what it receives:
 - A message with an unknown opcode is ignored.
 - Bytes after the end of a message are ignored.
 - Game messages (PLAYER_READY, PLAYER_INPUT) from a client that is not in a room are ignored.
-- The server keeps a limited number of client addresses (32: 8 rooms × 4 players). Datagrams from more addresses are dropped, so a flood of fake clients cannot fill the memory.
+- The server keeps a limited number of client addresses (32: 8 rooms × 4 players), so a flood of fake clients cannot fill the memory. When the table is full, a new address takes the place of the lobby client silent for the longest: a flood can never push out a player who is in a room.
 - Counts are bounded: `roomCount` ≤ 8, `playerCount` ≤ 4, `entityCount` ≤ 64.
 
 A client SHOULD apply the same rules to what it receives:
@@ -592,4 +594,4 @@ What the server does today:
 | Sequence numbers | Sent on every datagram, both ways. The server applies its rule on PLAYER_INPUT, our client on SNAPSHOT |
 | Match phases, winner, lives or time limit | Done, see [Match rules](../Server/Rules.md). One round per match: ROUND_OVER is not used yet |
 | PLAYER_DIED | Defined, not sent yet |
-| ROCK entities | Defined, not spawned yet |
+| ROCK entities | Done: one every 4 s while FIGHTING |

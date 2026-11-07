@@ -36,7 +36,8 @@ void SmashServer::endAttack(Player &player)
     player.attack.reset();
 }
 
-// After the systems: attacks hit what hit_report_system found, then ATTACK, SPECIAL_ATTACK and HIT run out
+// After the systems: attacks hit what hit_report_system found, then ATTACK, SPECIAL_ATTACK and HIT run out.
+// SHIELD has no timer: it lasts while the button is held (updateShield).
 void SmashServer::updateCombat(float dt)
 {
     auto &states = _registry.get_components<component::state>();
@@ -48,7 +49,7 @@ void SmashServer::updateCombat(float dt)
 
         if (player.attack)
             applyHits(player);
-        if (status.state == component::player_state::IDLE)
+        if (status.state == component::player_state::IDLE || status.state == component::player_state::SHIELD)
             continue;
         player.stateTimer -= dt;
         if (player.stateTimer <= 0.F) {
@@ -81,9 +82,10 @@ void SmashServer::applyHits(Player &attacker)
 }
 
 // The more damage the victim has, the further it flies. attackerSlot gets the KO if the victim falls.
+// A shield blocks the whole hit: no damage, no knockback, no hitstun, no KO credit.
 void SmashServer::hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft, uint8_t attackerSlot)
 {
-    if (victim.eliminated)
+    if (isEliminated(victim) || isShielding(victim))
         return;
     component::damage &damage = *_registry.get_components<component::damage>()[victim.entity];
     vec2 direction{towardLeft ? -KNOCKBACK_DIR.x : KNOCKBACK_DIR.x, KNOCKBACK_DIR.y};

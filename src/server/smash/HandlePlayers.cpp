@@ -6,7 +6,6 @@
 */
 
 #include <iostream>
-#include <vector>
 #include "server/smash/SmashServer.hpp"
 
 // Players
@@ -55,18 +54,4 @@ void SmashServer::removePlayer(int clientId, const char *reason)
     packet.encodeAndPushData(smashPacket::OpCode::PLAYER_LEFT);
     packet.encodeAndPushData(slot);
     sendToAll(packet);
-}
-
-void SmashServer::checkTimeouts()
-{
-    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-    std::vector<int> timedOut;
-    for (const auto &entry : _players) {
-        if (now - entry.second.lastSeen > TIMEOUT) {
-            timedOut.push_back(entry.first);
-        }
-    }
-    for (int clientId : timedOut) {
-        removePlayer(clientId, "timed out");
-    }
 }

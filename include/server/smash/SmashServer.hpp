@@ -9,9 +9,9 @@
 #define SMASHSERVER_HPP_
 
 #include <atomic>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <random>
 #include <unordered_map>
 #include "components/components.hpp"
 #include "engine/ecs/registry.hpp"
@@ -24,14 +24,17 @@
 class SmashServer {
     public:
         static constexpr uint8_t MAX_PLAYERS = 4;
-        static constexpr std::chrono::seconds TIMEOUT{3}; // no packet for that long: the client crashed
+        // No timeout here: the RoomManager forgets a silent client and sends this room a DISCONNECT
 
         // Arena in px, the client window is 1280x720
         static constexpr vec2 STAGE_POS{240.F, 560.F};
         static constexpr vec2 STAGE_SIZE{800.F, 60.F};
         static constexpr vec2 PLAYER_SIZE{50.F, 80.F};
+        static constexpr vec2 PLATFORM_POS{490.F, 410.F};
+        static constexpr vec2 PLATFORM_SIZE{300.F, 20.F};
         static constexpr float SPAWN_Y = 300.F;
-        static constexpr float FALL_LIMIT = 1000.F; // below that the player goes back to its spawn point
+        static constexpr vec2 ARENA_MIN{-300.F, -600.F};
+        static constexpr vec2 ARENA_MAX{1580.F, 1040.F};
 
         // Match: WAITING -> COUNTDOWN -> FIGHTING -> MATCH_OVER -> WAITING
         static constexpr std::size_t MIN_PLAYERS = 2; // all of them ready to start a match
@@ -57,6 +60,14 @@ class SmashServer {
         static constexpr float PROJECTILE_KNOCKBACK = 200.F;      // px/s at 0%
         static constexpr float PROJECTILE_KNOCKBACK_SCALE = 3.F;  // px/s more per % of the target
         static constexpr float SPECIAL_DURATION = 0.35F;          // s in SPECIAL_ATTACK after a shot
+
+        static constexpr vec2 ROCK_SIZE{50.F, 50.F};
+        static constexpr float ROCK_INTERVAL = 4.F;
+        static constexpr float ROCK_GRAVITY_SCALE = 0.4F;
+        static constexpr float ROCK_LIFETIME = 5.F;
+        static constexpr float ROCK_DAMAGE = 10.F;
+        static constexpr float ROCK_KNOCKBACK = 300.F;
+        static constexpr float ROCK_KNOCKBACK_SCALE = 5.F;
 
         // roomQueue: packets the RoomManager gives to this room. Answers go out through network.
         SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network);
@@ -84,14 +95,14 @@ class SmashServer {
         int findFreeSlot() const; // -1: no free slot
         uint8_t slotOf(std::size_t entity) const; // NO_SLOT: not a character
         void removePlayer(int clientId, const char *reason);
-        void checkTimeouts();
 
         // World (ECS) (HandleWorld.cpp)
         void spawnStage();
         std::size_t spawnCharacter(uint8_t slot);
         static vec2 spawnPoint(uint8_t slot);
         void applyInputs();
-        void respawnFallenPlayers();
+        void rememberLives();
+        void applyKnockOuts();
         void placeAtSpawn(Player &player);
         void removeFromArena(Player &player);
 
@@ -102,10 +113,18 @@ class SmashServer {
         void applyHits(Player &attacker);
         void hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft, uint8_t attackerSlot);
 
+        // Shield (HandleShield.cpp)
+        void updateShield(Player &player, bool shieldHeld);
+        bool isShielding(const Player &player) const;
+
         // Special attack (HandleSpecialAttack.cpp)
         void startSpecial(Player &player);
         void updateProjectiles();
         void removeProjectiles(std::size_t ownerEntity);
+
+        void updateRocks(float dt);
+        void spawnRock();
+        void removeRocks();
 
         // Match rules: phases, lives or timer, winner (HandleMatch.cpp)
         void updateMatch(float elapsed);
@@ -116,7 +135,8 @@ class SmashServer {
         void endMatch();
         void backToWaiting();
         void resetPlayers();
-        void onFall(Player &player);
+        void onKnockOut(Player &player);
+        bool isEliminated(const Player &player) const;
         uint8_t findWinner() const; // NO_SLOT: draw
         int startLives() const;
         bool canPlay(const Player &player) const;
@@ -126,7 +146,8 @@ class SmashServer {
 
         registry _registry; // only used by the game thread
 
-        engine::net::PacketsQueue<engine::net::Packet> &_roomQueue; // in: given by the RoomManager
+        // in: packets given by the RoomManager. out: clients this room refused, for the RoomManager
+        engine::net::PacketsQueue<engine::net::Packet> &_roomQueue;
         engine::net::NetworkServer &_network; // out: every answer goes through it
         std::unordered_map<int, Player> _players; // key: clientId given by NetworkServer
         std::atomic<smashPacket::MatchPhase> _phase{smashPacket::MatchPhase::WAITING}; // read by the RoomManager
@@ -136,6 +157,8 @@ class SmashServer {
         float _phaseTimer = 0.F; // s left in COUNTDOWN, FIGHTING (timer mode) or MATCH_OVER
         uint8_t _round = 0;
         uint8_t _winner = smashPacket::NO_SLOT;
+        float _rockTimer = 0.F;
+        std::mt19937 _random{std::random_device{}()};
 };
 
 #endif /* !SMASHSERVER_HPP_ */

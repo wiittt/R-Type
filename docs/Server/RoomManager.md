@@ -21,7 +21,7 @@ Everything the engine needs to know about the game:
 | `using RoomInfo` | `smashPacket::RoomInfo` | One entry of the room list |
 | `MAX_ROOMS` | 8 | Rooms at the same time (one thread each) |
 | `MAX_PLAYERS` | 4 | Players per room |
-| `TIMEOUT` | 5 s | A silent client is forgotten after it |
+| `TIMEOUT` | 5 s | A silent client (lobby or room) is forgotten after it. The only client timeout: rooms have none |
 | `NETWORK_IDLE_TIMEOUT` | 10 s | Given to `NetworkServer`. Checked at compile time to be longer than `TIMEOUT` |
 | `CONNECT`, `LIST_ROOMS`, `ROOM_LIST`, `CREATE_ROOM`, `JOIN_ROOM`, `LEAVE_ROOM`, `DISCONNECT`, `REJECT` | Smash opcodes (`CONNECT_REQUEST`, …, `CONNECT_REJECT`) | Lobby messages the manager answers itself |
 | `ROOM_JOIN`, `ROOM_LEAVE` | `CONNECT_REQUEST`, `DISCONNECT` | Given to a room when a client joins or leaves it |
@@ -36,6 +36,8 @@ Game(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::Net
 void run();  // the game loop, on the room thread
 void stop(); // called from the manager thread
 ```
+
+The game reads its packets from the in-queue of `roomQueue`. When it refuses a client by itself (for Smash: the match started between the manager's check and the join), it pushes a packet holding `Rules::ROOM_LEAVE` for that client to the **out-queue** of `roomQueue`. The manager reads it in `handleRoomMessages()` and puts the client back in the lobby, so both always agree on who is in the room.
 
 Because the opcodes come from `Rules`, the wire protocol did not change when the manager moved to the engine.
 
@@ -82,7 +84,7 @@ Every packet goes through the manager first:
 |---|---|---|
 | CONNECT_REQUEST, LIST_ROOMS | manager | Answers with a ROOM_LIST |
 | CREATE_ROOM | manager | Creates a room, then joins it like JOIN_ROOM |
-| JOIN_ROOM | manager, then room | The manager checks the room exists, has a free place and is WAITING, then gives the room a CONNECT_REQUEST. The room picks a slot and answers CONNECT_ACCEPT |
+| JOIN_ROOM | manager, then room | The manager checks the room exists, has a free place and is WAITING, then gives the room a CONNECT_REQUEST. The room picks a slot and answers CONNECT_ACCEPT. If the match started meanwhile, the room answers CONNECT_REJECT and tells the manager, which puts the client back in the lobby |
 | LEAVE_ROOM | manager, then room | The manager gives the room a DISCONNECT (the room sends PLAYER_LEFT), then answers with a ROOM_LIST |
 | DISCONNECT | manager, then room | Same as LEAVE_ROOM, then the client is forgotten |
 | anything else | room | Pushed as it is into the queue of the client's room. Dropped if the client is in the lobby |
@@ -105,7 +107,8 @@ std::unordered_map<int, Client> _clients; // key: clientId given by NetworkServe
 
 - Any packet makes the client known and updates `lastSeen`.
 - The manager is the only one that decides who is in which room. The number of players shown in ROOM_LIST is counted from this map.
-- The manager is the only one that calls `NetworkServer::removeClient()`: on DISCONNECT and on timeout. A room only removes the player from its game. Leaving a room does not mean leaving the server: if the room forgot the address, the client would get a new clientId on its next packet and the manager would lose track of it.
+- A client in a room is **pinned** in `NetworkServer` (`setPinned(id, true)` in `joinRoom()`, `false` in `leaveRoom()`). When the address table is full, the network forgets the unpinned client silent for the longest, never a player: a flood of datagrams from many addresses cannot push a player out. The manager does the same with its own map: past `MAX_CLIENTS`, `checkTimeouts()` forgets the lobby clients silent for the longest.
+- The manager is the only one that calls `NetworkServer::removeClient()`: on DISCONNECT, on timeout, and for the lobby clients forgotten past `MAX_CLIENTS`. A room only removes the player from its game. Leaving a room does not mean leaving the server: if the room forgot the address, the client would get a new clientId on its next packet and the manager would lose track of it.
 
 ## Room lifecycle
 
@@ -113,7 +116,7 @@ std::unordered_map<int, Client> _clients; // key: clientId given by NetworkServe
 template <typename Game>
 struct Room {
     uint8_t id;
-    PacketsQueue<Packet> queue; // in: packets of its players
+    PacketsQueue<Packet> queue; // in: packets of its players, out: clients the room refused
     Game game;
     std::thread thread;
 };
@@ -146,15 +149,14 @@ SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, // packet
 
 ## Timeouts
 
-Three timeouts work together. They must stay in this order:
+Two timeouts work together. They must stay in this order:
 
 | Constant | Value | Who | What |
 |---|---|---|---|
-| `SmashServer::TIMEOUT` | 3 s | room | Removes a silent player from the game, sends PLAYER_LEFT |
-| `SmashRoomRules::TIMEOUT` | 5 s | manager | Forgets a silent client (lobby or room) and calls `removeClient()` |
+| `SmashRoomRules::TIMEOUT` | 5 s | manager | Forgets a silent client (lobby or room): gives its room a DISCONNECT (the room sends PLAYER_LEFT), then calls `removeClient()` |
 | `SmashRoomRules::NETWORK_IDLE_TIMEOUT` | 10 s | network | Given to `NetworkServer`. When the address table is full, forgets addresses silent for that long |
 
-- Room < manager: the room notices first, so the log says "timed out" and the other players get PLAYER_LEFT. Checked by a `static_assert` in `SmashRoomRules`.
+- Rooms have no timeout of their own. A shorter room timeout removed a player silent for a few seconds from the game while the manager kept it in the room: its inputs were still routed to the room, which ignored them, and the client stayed frozen. With a single timeout, the manager and the rooms always agree.
 - Manager < network: the network layer never forgets an address the manager still uses. Checked by a `static_assert` in the engine's `RoomManager`, for every game.
 
 ## Limits
@@ -163,13 +165,14 @@ Three timeouts work together. They must stay in this order:
 |---|---|---|
 | `SmashRoomRules::MAX_ROOMS` | 8 | One thread per room |
 | `SmashRoomRules::MAX_PLAYERS` | 4 | Per room, `SmashServer::MAX_PLAYERS` |
-| `RoomManager<Rules>::MAX_CLIENTS` | 32 | `MAX_ROOMS × MAX_PLAYERS`. Given to `NetworkServer`: addresses kept for the **whole server**, lobby included |
+| `RoomManager<Rules>::MAX_CLIENTS` | 32 | `MAX_ROOMS × MAX_PLAYERS`. Given to `NetworkServer`: addresses kept for the **whole server**, lobby included. Players are pinned, lobby clients can be forgotten to make room (see [Clients](#clients)) |
 
 ## Manager loop
 
 ```cpp
 while (_running) {
     handlePackets();               // route every received packet
+    handleRoomMessages();          // clients a room refused go back to the lobby
     checkTimeouts();               // forget silent clients
     removeEmptyRooms();            // close rooms nobody is in
     _network.sendPendingPackets(); // ROOM_LIST, REJECT...
@@ -187,14 +190,14 @@ Templates live in headers, so the engine part is header-only: `.hpp` for the dec
 |---|---|
 | [Room.hpp](../../include/engine/network/room/Room.hpp) / [Room.tpp](../../include/engine/network/room/Room.tpp) | A room: its queue, its game, starts and stops its thread |
 | [RoomManager.hpp](../../include/engine/network/room/RoomManager.hpp) | The class and what `Rules` must provide |
-| [RoomManager.tpp](../../include/engine/network/room/RoomManager.tpp) | Main loop, find / count / close rooms |
+| [RoomManager.tpp](../../include/engine/network/room/RoomManager.tpp) | Main loop, messages from the rooms, find / count / close rooms |
 | [RoomPackets.tpp](../../include/engine/network/room/RoomPackets.tpp) | Receiving and routing packets, sending ROOM_LIST and REJECT |
 | [HandleClients.tpp](../../include/engine/network/room/HandleClients.tpp) | Create, join, leave, disconnect, timeouts |
 | [SmashRoomRules.hpp](../../include/server/room/SmashRoomRules.hpp) | The Smash `Rules` (game side) |
 
 ## How to use it for another game
 
-1. Make the game class take `(PacketsQueue<Packet> &roomQueue, NetworkServer &network)` and have `run()` / `stop()`. It reads its packets from `roomQueue` and sends with `network.send()`.
+1. Make the game class take `(PacketsQueue<Packet> &roomQueue, NetworkServer &network)` and have `run()` / `stop()`. It reads its packets from `roomQueue` and sends with `network.send()`. If it refuses a client by itself, it pushes a `Rules::ROOM_LEAVE` for it to the out-queue of `roomQueue`.
 2. Write its `Rules` struct, like [SmashRoomRules.hpp](../../include/server/room/SmashRoomRules.hpp): its lobby opcodes, limits, `joinable()`, `roomInfo()` and `writeRoomList()`.
 3. In its server `main`:
 

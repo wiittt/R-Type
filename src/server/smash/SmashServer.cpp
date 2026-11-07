@@ -38,17 +38,18 @@ void SmashServer::run()
 
     while (_running) {
         handlePackets();
-        checkTimeouts();
         int steps = timer.advance();
         if (steps > 0) {
             float dt = static_cast<float>(timer.dt());
 
             applyInputs();
             for (int step = 0; step < steps; ++step) {
+                rememberLives();
                 _registry.run_systems(dt);
+                applyKnockOuts();
                 updateCombat(dt);
+                updateRocks(dt);
             }
-            respawnFallenPlayers();
             updateMatch(dt * static_cast<float>(steps));
             sendSnapshot();
         }

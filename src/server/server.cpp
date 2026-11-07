@@ -6,13 +6,19 @@
 */
 
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <csignal>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <iostream>
+#include <limits>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <thread>
+#include <vector>
 #include "engine/network/NetworkServer.hpp"
 #include "engine/network/room/RoomManager.hpp"
 #include "game/rules.hpp"
@@ -21,8 +27,17 @@
 
 static constexpr uint16_t DEFAULT_PORT = 4242;
 static constexpr const char *DEFAULT_RULES = "config/rules.json";
+static constexpr const char *DEFAULT_NAME = "r-type_server";
+static constexpr std::size_t MAX_ARGS = 2; // [port] [rules.json]
+static constexpr int EXIT_ERROR = 84;
 using RoomManager = engine::net::RoomManager<SmashRoomRules>;
 static std::atomic<bool> stopRequested{false}; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): set by the signal handler
+
+// What the command line asks for
+struct ServerArgs {
+    uint16_t port = DEFAULT_PORT;
+    std::optional<std::string> rulesPath; // empty: config/rules.json if it exists
+};
 
 static void onSignal(int)
 {
@@ -39,11 +54,47 @@ static void runRooms(RoomManager &rooms)
     }
 }
 
-// A rules file given on the command line must exist. Without one, config/rules.json is optional.
-static game_rules loadRules(int ac, char **av)
+static void printUsage(std::ostream &out, const char *program)
 {
-    if (ac > 2)
-        return rules_loader::load_rules(av[2]);
+    out << "Usage: " << program << " [port] [rules.json]\n"
+        << "  port        UDP port to listen on, 1 to 65535 (default " << DEFAULT_PORT << ")\n"
+        << "  rules.json  match rules (default " << DEFAULT_RULES << " if it exists)\n";
+}
+
+// The whole text must be a number from 1 to 65535: "70000", "42abc", "-1", "+1" or "" are refused
+static uint16_t parsePort(const std::string &text)
+{
+    unsigned long value = 0;
+    const char *end = text.data() + text.size();
+    auto [last, error] = std::from_chars(text.data(), end, value);
+
+    if (text.empty() || error != std::errc() || last != end
+        || value == 0 || value > std::numeric_limits<uint16_t>::max())
+        throw std::invalid_argument("invalid port \"" + text + "\": expected a number from 1 to 65535");
+    return static_cast<uint16_t>(value);
+}
+
+static ServerArgs parseArgs(const std::vector<std::string> &args)
+{
+    ServerArgs parsed;
+
+    if (args.size() > MAX_ARGS)
+        throw std::invalid_argument("too many arguments");
+    if (!args.empty())
+        parsed.port = parsePort(args[0]);
+    if (args.size() > 1) {
+        if (args[1].empty())
+            throw std::invalid_argument("the rules file path is empty");
+        parsed.rulesPath = args[1];
+    }
+    return parsed;
+}
+
+// A rules file given on the command line must exist. Without one, config/rules.json is optional.
+static game_rules loadRules(const std::optional<std::string> &path)
+{
+    if (path)
+        return rules_loader::load_rules(*path);
     if (!std::filesystem::exists(DEFAULT_RULES)) {
         std::cout << "No " << DEFAULT_RULES << ", default rules used\n";
         return game_rules{};
@@ -60,37 +111,52 @@ static void printRules(const game_rules &rules)
         std::cout << rules.time_limit << " s timer, best KOs - falls wins\n";
 }
 
+static void runServer(const ServerArgs &args)
+{
+    game_rules rules = loadRules(args.rulesPath);
+
+    SmashServer::setRules(rules); // before any room exists
+    printRules(rules);
+    engine::net::NetworkServer network(args.port, RoomManager::MAX_CLIENTS, SmashRoomRules::NETWORK_IDLE_TIMEOUT);
+    RoomManager rooms(network);
+    std::signal(SIGINT, onSignal);
+    std::signal(SIGTERM, onSignal);
+
+    network.start();
+    std::thread roomsThread(runRooms, std::ref(rooms));
+    std::cout << "Server listening on port " << args.port << "\n";
+
+    while (!stopRequested) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    std::cout << "Stopping server\n";
+    rooms.stop();
+    roomsThread.join();
+    network.stop();
+}
+
 int main(int ac, char **av)
 {
+    const char *program = ac > 0 ? av[0] : DEFAULT_NAME;
+    std::vector<std::string> args(av + (ac > 0 ? 1 : 0), av + ac);
+    ServerArgs parsed;
+
+    if (args.size() == 1 && (args[0] == "-h" || args[0] == "--help")) {
+        printUsage(std::cout, program);
+        return 0;
+    }
     try {
-        uint16_t port = DEFAULT_PORT;
-
-        if (ac > 1) {
-            port = static_cast<uint16_t>(std::stoi(av[1]));
-        }
-        game_rules rules = loadRules(ac, av);
-        SmashServer::setRules(rules); // before any room exists
-        printRules(rules);
-        engine::net::NetworkServer network(port, RoomManager::MAX_CLIENTS, SmashRoomRules::NETWORK_IDLE_TIMEOUT);
-        RoomManager rooms(network);
-        std::signal(SIGINT, onSignal);
-        std::signal(SIGTERM, onSignal);
-
-        network.start();
-        std::thread roomsThread(runRooms, std::ref(rooms));
-        std::cout << "Server listening on port " << port << "\n";
-
-        while (!stopRequested) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        }
-        std::cout << "Stopping server\n";
-        rooms.stop();
-        roomsThread.join();
-        network.stop();
+        parsed = parseArgs(args);
+    } catch (const std::invalid_argument &e) {
+        std::cerr << "Error: " << e.what() << "\n";
+        printUsage(std::cerr, program);
+        return EXIT_ERROR;
+    }
+    try {
+        runServer(parsed);
     } catch (const std::exception &e) {
         std::cerr << "Error: " << e.what() << "\n";
-        std::cerr << "Usage: " << av[0] << " [port] [rules.json]\n";
-        return 84;
+        return EXIT_ERROR;
     }
     return 0;
 }
