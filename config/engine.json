@@ -1,0 +1,2 @@
+{ "camera": {"margin": 150, "follow_speed": 6},
+  "input_bindings": {"left": "Q", "right": "D", "jump": "Space"} }
