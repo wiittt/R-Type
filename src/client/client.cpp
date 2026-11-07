@@ -23,6 +23,9 @@
 #include "client/SpriteRenderer.hpp"
 #include "client/client.hpp"
 
+// player left: how long "P2 left the game" stays on screen, in seconds
+constexpr float LEFT_MESSAGE_TIME = 3.f;
+
 // one color per slot (4 players max)
 const sf::Color SLOT_COLORS[4] = {
     sf::Color::Red, sf::Color::Cyan, sf::Color::Green, sf::Color::Yellow
@@ -313,6 +316,16 @@ void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, boo
             slotColor(snapshot.winner, colorblind));
 }
 
+// player left: a line at the bottom of the screen, in the color of the player who left
+void drawPlayerLeft(sf::RenderWindow &window, Hud &hud, uint8_t slot, bool colorblind)
+{
+    // size of the HUD view, not of the window in pixels
+    sf::Vector2f size = window.getView().getSize();
+
+    hud.drawCenteredText(window, playerName(slot) + " left the game", 28, slotColor(slot, colorblind),
+        {size.x / 2.f, size.y - 100.f});
+}
+
 int main(int ac, char **av)
 {
     // usage: ./r-type_client [host] [port]
@@ -365,6 +378,10 @@ int main(int ac, char **av)
 
     sf::Clock retryClock;
     sf::Clock readyClock;
+
+    // player left: the slot of the last player who left, and since when
+    std::optional<uint8_t> leftSlot;
+    sf::Clock leftClock;
 
     while (window.isOpen()) {
         // settings: the menu can be opened on the selection screen and in game
@@ -422,6 +439,10 @@ int main(int ac, char **av)
                     connection = ConnectionState::CONNECTED;
                 } else if (opcode == OpCode::CONNECT_REJECT) {
                     connection = ConnectionState::REJECTED;
+                } else if (opcode == OpCode::PLAYER_LEFT) {
+                    // player left: the server sends the slot of the player who quit or crashed
+                    leftSlot = packet.decodeData<uint8_t>();
+                    leftClock.restart();
                 } else if (opcode == OpCode::SNAPSHOT) {
                     // packet numbering: a late or duplicated snapshot is older than the one on screen
                     if (!snapshot || isNewer(sequence, snapshotSequence)) {
@@ -491,6 +512,9 @@ int main(int ac, char **av)
         } else if (snapshot) {
             drawPlayersHud(window, hud, *snapshot, colorblind);
             drawPhase(window, hud, *snapshot, colorblind);
+            // player left: the message disappears after a few seconds
+            if (leftSlot && leftClock.getElapsedTime().asSeconds() < LEFT_MESSAGE_TIME)
+                drawPlayerLeft(window, hud, *leftSlot, colorblind);
             if (paused)
                 controls.draw(window, hud, "Paused");
         } else {
