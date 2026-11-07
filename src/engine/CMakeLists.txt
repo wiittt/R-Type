@@ -10,6 +10,7 @@ add_library(engine_core STATIC
     ${PROJECT_SOURCE_DIR}/src/engine/render/draw_list.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/render/camera.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/metrics/metrics.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/assets/asset_table.cpp
 )
 add_library(smash::engine_core ALIAS engine_core)
 
