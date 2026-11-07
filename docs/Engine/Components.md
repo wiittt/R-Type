@@ -56,7 +56,7 @@ Shared by the engine, the server and the client. Same definitions everywhere, no
 | `input_actions` | `left`, `right`, `down`, `jump`, `attack`, `special`, `shield` (bool) | Player intentions for this tick |
 | `move_stats` | `float run_speed` (400), `float jump_speed` (900) | Movement parameters in px/s |
 
-`input_system` currently reads `left`, `right` and `jump` only, and does nothing while `state` is `HIT` (so a knockback velocity is not overwritten).
+`input_system` currently reads `left`, `right` and `jump` only, and does nothing while `state` is `HIT` (so a knockback velocity is not overwritten). While `state` is `SHIELD`, it stops the character (horizontal velocity 0, no jump), and `drop_input_system` ignores `down`.
 
 Who fills `input_actions`:
 

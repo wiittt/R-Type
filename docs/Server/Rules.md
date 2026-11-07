@@ -69,6 +69,15 @@ What the server does after a KO:
 - Outside FIGHTING (WAITING, MATCH_OVER): the fall is free, the life is given back.
 - In every case, an attack in progress is cancelled and the last hitter is forgotten.
 
+## Shield
+
+Holding SHIELD on the ground puts the character in the SHIELD state ([HandleShield.cpp](../../src/server/smash/HandleShield.cpp)):
+
+- It cannot move: no running, no jump, no drop through the one-way platform, and it does not turn around.
+- It cannot attack: ATTACK and SPECIAL are ignored. Pressed at the same time as SHIELD, the shield wins.
+- Every hit is blocked (melee attack, projectile or rock): no damage, no knockback, no hitstun, and the last hitter does not change. The projectile or the rock still breaks on it.
+- It only starts from IDLE on the ground: not in the air, not during an attack or a hitstun. It ends as soon as the button is released.
+- The SNAPSHOT sends the state SHIELD. There is no time limit.
 
 ## Match flow
 

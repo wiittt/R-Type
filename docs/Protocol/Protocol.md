@@ -483,7 +483,7 @@ Example: the player in slot 1 knocked out by slot 0 with 2 lives left gives `40 
 | 2 | `0x04` | JUMP | Up arrow |
 | 3 | `0x08` | ATTACK (melee) | X |
 | 4 | `0x10` | SPECIAL (ranged) | C |
-| 5 | `0x20` | SHIELD | V |
+| 5 | `0x20` | SHIELD (held on the ground) | V |
 | 6 | `0x40` | DOWN (drop through a one-way platform) | |
 
 These are the keys of our client. Keys are chosen by the client and are not part of the protocol.
@@ -517,7 +517,7 @@ These are the keys of our client. Keys are chosen by the client and are not part
 | 3 | ATTACK | Melee attack |
 | 4 | SPECIAL | Shooting a projectile |
 | 5 | HIT | Stunned after being hit |
-| 6 | SHIELD | Shielding |
+| 6 | SHIELD | Shielding on the ground: does not move or attack, every hit is blocked. See [Match rules](../Server/Rules.md#shield) |
 
 ## 8. Timing and reliability
 
