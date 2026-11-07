@@ -45,10 +45,12 @@ void SmashServer::run()
 
             applyInputs();
             for (int step = 0; step < steps; ++step) {
+                rememberLives();
                 _registry.run_systems(dt);
+                applyKnockOuts();
                 updateCombat(dt);
+                updateRocks(dt);
             }
-            respawnFallenPlayers();
             updateMatch(dt * static_cast<float>(steps));
             sendSnapshot();
         }

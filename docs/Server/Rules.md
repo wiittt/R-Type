@@ -41,12 +41,31 @@ Code: [rules.hpp](../../include/game/rules.hpp), [rules.cpp](../../src/game/rule
 
 | | `lives` | `timer` |
 | --- | --- | --- |
-| A player falls off the stage | Loses a life. At 0 lives they are out until the next match | Respawns. Their score goes down by 1, and the last player who hit them gets +1 |
+| A player is knocked out (see [Knock-outs](#knock-outs)) | Loses a life. At 0 lives they are out until the next match | Respawns. Their score goes down by 1, and the last player who hit them gets +1 |
 | The match ends | When one player or none is left in the arena | When the time is up |
 | Winner | The last player in the arena. Nobody left (the last two fell during the same tick) is a draw | The best score (KOs - falls). A tie is a draw |
 | HUD | One square per life | The time left. Lives are sent as 0, so no squares |
 
 In both modes, if every other player leaves during the match, the player who stays wins.
+
+## Knock-outs
+
+A player is knocked out when the center of their character leaves the arena: the box from (-300, -600) to (1580, 1040), `ARENA_MIN` / `ARENA_MAX` in [SmashServer.hpp](../../include/server/smash/SmashServer.hpp). The bottom is a fall off the stage. The sides and the top are reached when a hit sends a damaged player flying.
+
+The detection and the respawn are done by the ECS, not by the server:
+
+| Who | What |
+| --- | --- |
+| `ko_system` ([game_systems.cpp](../../src/game/game_systems.cpp)) | Runs with the physics systems. A character (`lives` + `spawn_point`) out of the `arena_bounds` entity loses a life. With lives left, it goes back to its `spawn_point` with no speed, no damage and state IDLE. At 0, it gets the `eliminated` marker |
+| The server ([HandleWorld.cpp](../../src/server/smash/HandleWorld.cpp), `onKnockOut` in [HandleMatch.cpp](../../src/server/smash/HandleMatch.cpp)) | Notices the KO (a life went away during the step) and applies the match rules, which `ko_system` does not know |
+
+What the server does after a KO:
+
+- `lives` mode, during FIGHTING: the life stays lost. An `eliminated` character is taken out of the arena (no body, no speed) until the next match.
+- `timer` mode, during FIGHTING: one fall more for the player, one KO for the last player who hit them, and the life is given back. Characters have 1 life in this mode, only so `ko_system` has one to take. The SNAPSHOT still sends 0.
+- Outside FIGHTING (WAITING, MATCH_OVER): the fall is free, the life is given back.
+- In every case, an attack in progress is cancelled and the last hitter is forgotten.
+
 
 ## Match flow
 
@@ -58,10 +77,16 @@ WAITING ──► COUNTDOWN ──► FIGHTING ──► MATCH_OVER ──► WA
 | --- | --- | --- |
 | WAITING | Players can join and move around. Falls cost nothing | At least 2 players are in the room and all of them sent PLAYER_READY |
 | COUNTDOWN | Everybody is put back on their spawn point with full lives and no damage. Inputs are ignored | After 3 s. If a player leaves and fewer than 2 are left, the room goes back to WAITING |
-| FIGHTING | The rules above apply | See [Modes](#modes) |
+| FIGHTING | The rules above apply. A rock falls on the stage every 4 s (see [Falling rocks](#falling-rocks)) | See [Modes](#modes) |
 | MATCH_OVER | `winner` is in the SNAPSHOT. Inputs are ignored | After 5 s. Every player must send PLAYER_READY again |
 
 Nobody can join a room once it left WAITING. The SNAPSHOT field `timeLeft` holds the seconds left in COUNTDOWN, and in FIGHTING in `timer` mode (see [Protocol](../Protocol/Protocol.md#snapshot-0x30)).
+
+### Falling rocks
+
+The arena event of the match, in [HandleRocks.cpp](../../src/server/smash/HandleRocks.cpp). Every `ROCK_INTERVAL` (4 s) of FIGHTING, a rock appears just above the screen at a random x over the stage, and falls slowly enough to be dodged (gravity × `ROCK_GRAVITY_SCALE`, about 1.1 s to reach the stage). It hits every player it touches (+`ROCK_DAMAGE` %, knockback away from the rock), then breaks on the first thing it touches. A rock hit gives the KO to nobody, and replaces the last player who hit the victim. The rocks still falling are removed when the match ends.
+
+In the ECS, a rock is a `hit_box` with a `velocity` and a `gravity_scale` but no `owner`: projectiles have an owner and no gravity, characters have no hit_box. So the engine's gravity, movement, hit report and lifetime systems handle it with no new component.
 
 The countdown and results durations, and the minimum number of players, are constants in [SmashServer.hpp](../../include/server/smash/SmashServer.hpp) (`COUNTDOWN_TIME`, `RESULTS_TIME`, `MIN_PLAYERS`).
 
