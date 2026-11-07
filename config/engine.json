@@ -1,4 +1,10 @@
-{   "gravity": 2000,
-    "camera": {"margin": 150, "follow_speed": 6},
-    "input_bindings": {"left": "Q", "right": "D", "jump": "Space"}
+{
+    "physics": { "gravity": 2000 },
+    "camera": { "margin": 150, "follow_speed": 6 },
+    "input_bindings": {},
+    "assets": {
+        "textures": [
+            { "name": "bababoy", "id": 1, "path": "assets/sprites/bababoy.png" }
+        ]
+    }
 }
