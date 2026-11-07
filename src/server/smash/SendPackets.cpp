@@ -84,8 +84,10 @@ void SmashServer::sendSnapshot()
     const auto &lives = world.get_components<component::lives>();
     const auto &damages = world.get_components<component::damage>();
     const auto &solids = world.get_components<component::solid>();
+    const auto &oneWays = world.get_components<component::one_way>();
     const auto &hitBoxes = world.get_components<component::hit_box>();
     const auto &owners = world.get_components<component::owner>();
+    const auto &scales = world.get_components<component::gravity_scale>();
     smashPacket::Snapshot snapshot;
 
     snapshot.phase = _phase;
@@ -97,11 +99,11 @@ void SmashServer::sendSnapshot()
         smashPacket::PlayerInfo info;
 
         info.slot = player.slot;
-        info.lives = static_cast<uint8_t>(lives[player.entity]->lives);
+        info.lives = _rules.end == match_end::LIVES ? static_cast<uint8_t>(lives[player.entity]->lives) : 0;
         info.damage = static_cast<uint16_t>(damages[player.entity]->percentage);
         snapshot.players.push_back(info);
 
-        if (player.eliminated)
+        if (isEliminated(player))
             continue; // still on the HUD, no longer in the arena
         const component::collider &body = *colliders[player.entity];
         smashPacket::EntityInfo character = makeEntityInfo(player.entity, smashPacket::EntityType::PLAYER,
@@ -113,6 +115,8 @@ void SmashServer::sendSnapshot()
     }
     for (auto &&[id, pos, col, solid] : indexed_zipper(positions, colliders, solids))
         snapshot.entities.push_back(makeEntityInfo(id, smashPacket::EntityType::PLATFORM, pos.p + col.offset, col.size));
+    for (auto &&[id, pos, col, oneWay] : indexed_zipper(positions, colliders, oneWays))
+        snapshot.entities.push_back(makeEntityInfo(id, smashPacket::EntityType::PLATFORM, pos.p + col.offset, col.size));
     // a hitbox with a velocity is a projectile, melee hitboxes don't move by themselves
     for (auto &&[id, pos, box, vel, from] : indexed_zipper(positions, hitBoxes, velocities, owners)) {
         smashPacket::EntityInfo projectile = makeEntityInfo(id, smashPacket::EntityType::PROJECTILE,
@@ -121,6 +125,8 @@ void SmashServer::sendSnapshot()
         projectile.facingLeft = vel.v.x < 0.F ? 1 : 0;
         snapshot.entities.push_back(projectile);
     }
+    for (auto &&[id, pos, box, scale] : indexed_zipper(positions, hitBoxes, scales))
+        snapshot.entities.push_back(makeEntityInfo(id, smashPacket::EntityType::ROCK, pos.p + box.offset, box.size));
 
     engine::net::Packet packet;
     packet.encodeAndPushData(smashPacket::OpCode::SNAPSHOT);

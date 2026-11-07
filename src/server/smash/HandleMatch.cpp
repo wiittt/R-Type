@@ -71,6 +71,7 @@ void SmashServer::startCountdown()
 void SmashServer::startFight()
 {
     _phaseTimer = _rules.time_limit; // only counts down in timer mode
+    _rockTimer = ROCK_INTERVAL;
     _phase = smashPacket::MatchPhase::FIGHTING;
 }
 
@@ -81,13 +82,14 @@ bool SmashServer::isMatchOver() const
     if (_rules.end == match_end::TIMER)
         return _phaseTimer <= 0.F;
     auto inArena = std::count_if(_players.begin(), _players.end(),
-        [](const auto &entry) { return !entry.second.eliminated; });
+        [this](const auto &entry) { return !isEliminated(entry.second); });
     return inArena <= 1;
 }
 
 void SmashServer::endMatch()
 {
     _winner = findWinner();
+    removeRocks();
     _phaseTimer = RESULTS_TIME;
     _phase = smashPacket::MatchPhase::MATCH_OVER;
     if (_winner == smashPacket::NO_SLOT)
@@ -116,36 +118,48 @@ void SmashServer::resetPlayers()
         Player &player = entry.second;
 
         removeProjectiles(player.entity);
+        _registry.remove_component<component::eliminated>(registry::entity_from_index(player.entity));
         placeAtSpawn(player);
-        player.eliminated = false;
         player.kos = 0;
         player.falls = 0;
         lives[player.entity]->lives = startLives();
     }
 }
 
-// Lives mode: one life less, out of the arena at 0. Timer mode: one fall more and one KO for the last
-// player who hit it. A fall outside FIGHTING costs nothing.
-void SmashServer::onFall(Player &player)
+void SmashServer::onKnockOut(Player &player)
 {
-    if (_phase == smashPacket::MatchPhase::FIGHTING && _rules.end == match_end::LIVES) {
-        int &lives = _registry.get_components<component::lives>()[player.entity]->lives;
+    entity_t character = registry::entity_from_index(player.entity);
+    bool fighting = _phase == smashPacket::MatchPhase::FIGHTING;
 
-        lives = std::max(0, lives - 1);
-        if (lives == 0) {
-            player.eliminated = true;
-            removeFromArena(player);
-            std::cout << "Player " << player.slot + 1 << " is out of lives\n";
-            return;
-        }
-    } else if (_phase == smashPacket::MatchPhase::FIGHTING) {
+    if (fighting && _rules.end == match_end::TIMER) {
         player.falls += 1;
         for (auto &entry : _players) {
             if (entry.second.slot == player.lastHitBy && &entry.second != &player)
                 entry.second.kos += 1;
         }
     }
-    placeAtSpawn(player);
+    if (!fighting || _rules.end == match_end::TIMER) {
+        _registry.get_components<component::lives>()[player.entity]->lives += 1;
+        if (isEliminated(player)) {
+            _registry.remove_component<component::eliminated>(character);
+            placeAtSpawn(player);
+            return;
+        }
+    } else if (isEliminated(player)) {
+        removeFromArena(player);
+        std::cout << "Player " << player.slot + 1 << " is out of lives\n";
+        return;
+    }
+    endAttack(player);
+    player.stateTimer = 0.F;
+    player.lastHitBy = smashPacket::NO_SLOT;
+}
+
+bool SmashServer::isEliminated(const Player &player) const
+{
+    const auto &eliminated = _registry.get_components<component::eliminated>();
+
+    return player.entity < eliminated.size() && eliminated[player.entity];
 }
 
 // Lives mode: the last player in the arena. Timer mode: the best KOs - falls. A tie is a draw.
@@ -158,7 +172,7 @@ uint8_t SmashServer::findWinner() const
         const Player &player = entry.second;
         int score = player.kos - player.falls; // always 0 in lives mode
 
-        if (player.eliminated)
+        if (isEliminated(player))
             continue;
         if (!best || score > *best) {
             best = score;
@@ -173,7 +187,7 @@ uint8_t SmashServer::findWinner() const
 // Timer mode: unlimited lives, sent as 0 so the HUD shows none
 int SmashServer::startLives() const
 {
-    return _rules.end == match_end::LIVES ? _rules.lives : 0;
+    return _rules.end == match_end::LIVES ? _rules.lives : 1;
 }
 
 // No control during the countdown, on the results screen, or once out of lives
@@ -181,7 +195,7 @@ bool SmashServer::canPlay(const Player &player) const
 {
     smashPacket::MatchPhase phase = _phase;
 
-    return !player.eliminated
+    return !isEliminated(player)
         && (phase == smashPacket::MatchPhase::WAITING || phase == smashPacket::MatchPhase::FIGHTING);
 }
 

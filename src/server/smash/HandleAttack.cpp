@@ -83,7 +83,7 @@ void SmashServer::applyHits(Player &attacker)
 // The more damage the victim has, the further it flies. attackerSlot gets the KO if the victim falls.
 void SmashServer::hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft, uint8_t attackerSlot)
 {
-    if (victim.eliminated)
+    if (isEliminated(victim))
         return;
     component::damage &damage = *_registry.get_components<component::damage>()[victim.entity];
     vec2 direction{towardLeft ? -KNOCKBACK_DIR.x : KNOCKBACK_DIR.x, KNOCKBACK_DIR.y};

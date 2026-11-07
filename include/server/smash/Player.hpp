@@ -29,7 +29,7 @@ struct Player {
     float stateTimer = 0.F; // s left in ATTACK, SPECIAL_ATTACK or HIT before going back to IDLE
 
     // Match (HandleMatch.cpp)
-    bool eliminated = false; // no life left: out of the arena until the next match
+    int livesBeforeStep = 0;
     uint8_t lastHitBy = smashPacket::NO_SLOT; // slot credited with the KO if it falls
     int kos = 0;   // timer mode: players it knocked out
     int falls = 0; // timer mode: times it fell
