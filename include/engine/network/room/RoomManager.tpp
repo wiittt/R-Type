@@ -26,6 +26,7 @@ void RoomManager<Rules>::run()
 {
     while (_running) {
         handlePackets();
+        handleRoomMessages();
         checkTimeouts();
         removeEmptyRooms();
         _network.sendPendingPackets();
@@ -41,6 +42,24 @@ void RoomManager<Rules>::stop()
 }
 
 // Rooms
+
+// A room can refuse a client the manager let in (for Smash: its match started meanwhile).
+// It says so with a Rules::ROOM_LEAVE in its out-queue, and the client goes back to the lobby.
+template <typename Rules>
+void RoomManager<Rules>::handleRoomMessages()
+{
+    for (const auto &room : _rooms) {
+        for (Packet &message : room->queue.popAllOutQueue()) {
+            if (message.getData().empty() || message.decodeData<uint8_t>() != Rules::ROOM_LEAVE)
+                continue;
+            auto client = _clients.find(message.getClientId());
+
+            // only if it is still in this room: it may have joined another one since
+            if (client != _clients.end() && client->second.room == room->id)
+                leaveRoom(client->first);
+        }
+    }
+}
 
 template <typename Rules>
 void RoomManager<Rules>::removeEmptyRooms()

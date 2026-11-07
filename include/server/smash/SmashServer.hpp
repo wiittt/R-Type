@@ -9,7 +9,6 @@
 #define SMASHSERVER_HPP_
 
 #include <atomic>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <random>
@@ -25,7 +24,7 @@
 class SmashServer {
     public:
         static constexpr uint8_t MAX_PLAYERS = 4;
-        static constexpr std::chrono::seconds TIMEOUT{3}; // no packet for that long: the client crashed
+        // No timeout here: the RoomManager forgets a silent client and sends this room a DISCONNECT
 
         // Arena in px, the client window is 1280x720
         static constexpr vec2 STAGE_POS{240.F, 560.F};
@@ -96,7 +95,6 @@ class SmashServer {
         int findFreeSlot() const; // -1: no free slot
         uint8_t slotOf(std::size_t entity) const; // NO_SLOT: not a character
         void removePlayer(int clientId, const char *reason);
-        void checkTimeouts();
 
         // World (ECS) (HandleWorld.cpp)
         void spawnStage();
@@ -114,6 +112,10 @@ class SmashServer {
         void updateCombat(float dt);
         void applyHits(Player &attacker);
         void hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft, uint8_t attackerSlot);
+
+        // Shield (HandleShield.cpp)
+        void updateShield(Player &player, bool shieldHeld);
+        bool isShielding(const Player &player) const;
 
         // Special attack (HandleSpecialAttack.cpp)
         void startSpecial(Player &player);
@@ -144,7 +146,8 @@ class SmashServer {
 
         registry _registry; // only used by the game thread
 
-        engine::net::PacketsQueue<engine::net::Packet> &_roomQueue; // in: given by the RoomManager
+        // in: packets given by the RoomManager. out: clients this room refused, for the RoomManager
+        engine::net::PacketsQueue<engine::net::Packet> &_roomQueue;
         engine::net::NetworkServer &_network; // out: every answer goes through it
         std::unordered_map<int, Player> _players; // key: clientId given by NetworkServer
         std::atomic<smashPacket::MatchPhase> _phase{smashPacket::MatchPhase::WAITING}; // read by the RoomManager

@@ -58,6 +58,7 @@ class RoomManager {
         void checkTimeouts();
 
         // Rooms (RoomManager.tpp)
+        void handleRoomMessages();
         void removeEmptyRooms();
         Room<Game> *findRoom(int roomId);
         int findFreeRoomId() const; // -1 if MAX_ROOMS reached

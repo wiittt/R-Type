@@ -39,6 +39,7 @@ class NetworkServer {
         // maxClients : nombre d'adresses distinctes retenues (protection mémoire / flood)
         // idleTimeout : table pleine, une adresse muette depuis ce délai est oubliée pour faire de la place.
         // Doit rester supérieur au timeout du jeu pour ne jamais oublier un joueur.
+        // Toujours pleine : le client non épinglé muet depuis le plus longtemps est oublié (voir setPinned).
         NetworkServer(uint16_t port, std::size_t maxClients, std::chrono::seconds idleTimeout);
         ~NetworkServer();
 
@@ -62,6 +63,11 @@ class NetworkServer {
         // Libère son clientId.
         void removeClient(int clientId);
 
+        // À appeler depuis le thread de jeu : un client épinglé (un joueur dans une partie) n'est jamais
+        // oublié pour faire de la place. Les autres (lobby, adresse inconnue) peuvent l'être quand la
+        // table est pleine : des datagrammes envoyés depuis plein d'adresses ne bloquent plus le serveur.
+        void setPinned(int clientId, bool pinned);
+
         // Stats
         NetworkStats getStats() const;
 
@@ -71,6 +77,7 @@ class NetworkServer {
         void runNetworkThread();
         int getOrCreateClientId(const asio::ip::udp::endpoint &endpoint);
         void forgetIdleClients(std::chrono::steady_clock::time_point now);
+        void forgetOldestUnpinnedClient();
 
         asio::io_context _ioContext;
         asio::ip::udp::socket _socket;
@@ -84,6 +91,7 @@ class NetworkServer {
             int id;
             std::chrono::steady_clock::time_point lastSeen; // dernier datagramme reçu
             uint16_t nextSequence = 0; // numéro du prochain datagramme envoyé à ce client
+            bool pinned = false; // jamais oublié pour faire de la place (voir setPinned)
         };
         std::map<asio::ip::udp::endpoint, ClientEntry> _endpointToId;
         std::unordered_map<int, asio::ip::udp::endpoint> _idToEndpoint;

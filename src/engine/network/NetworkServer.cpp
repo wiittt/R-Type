@@ -123,6 +123,8 @@ int NetworkServer::getOrCreateClientId(const asio::ip::udp::endpoint &endpoint)
     if (_endpointToId.size() >= _maxClients)
         forgetIdleClients(now);
     if (_endpointToId.size() >= _maxClients)
+        forgetOldestUnpinnedClient();
+    if (_endpointToId.size() >= _maxClients)
         return -1;
 
     int clientId = _nextClientId++;
@@ -142,6 +144,34 @@ void NetworkServer::forgetIdleClients(std::chrono::steady_clock::time_point now)
         } else
             ++it;
     }
+}
+
+// Table toujours pleine : on oublie le client non épinglé muet depuis le plus longtemps.
+// Un client épinglé (joueur dans une partie) ne l'est jamais : un flood d'adresses ne peut pas le chasser.
+void NetworkServer::forgetOldestUnpinnedClient()
+{
+    auto oldest = _endpointToId.end();
+
+    for (auto it = _endpointToId.begin(); it != _endpointToId.end(); ++it) {
+        bool older = oldest == _endpointToId.end() || it->second.lastSeen < oldest->second.lastSeen;
+
+        if (!it->second.pinned && older)
+            oldest = it;
+    }
+    if (oldest == _endpointToId.end())
+        return;
+    _idToEndpoint.erase(oldest->second.id);
+    _endpointToId.erase(oldest);
+}
+
+void NetworkServer::setPinned(int clientId, bool pinned)
+{
+    asio::post(_ioContext, [this, clientId, pinned]() {
+        auto it = _idToEndpoint.find(clientId);
+
+        if (it != _idToEndpoint.end())
+            _endpointToId.at(it->second).pinned = pinned;
+    });
 }
 
 void NetworkServer::removeClient(int clientId)

@@ -39,6 +39,11 @@ void input_system(registry &reg,
             vel.v.x = approach(vel.v.x, 0.F, speeds.drag * reg.dt());
             continue;
         }
+        //? Bouclier : ne bouge pas (ni course ni saut)
+        if (status.state == component::player_state::SHIELD) {
+            vel.v.x = 0.F;
+            continue;
+        }
         auto const direction = static_cast<float>(input.right) - static_cast<float>(input.left);
         bool const launched = std::abs(vel.v.x) > speeds.run_speed;
         bool const gliding = !ground.grounded && direction == 0.F;
@@ -58,7 +63,10 @@ void drop_input_system(registry & /*reg*/,
     sparse_array<component::drop_through> &drops)
 {
     for (auto &&[input, status, ground, drop] : zipper(inputs, states, grounds, drops)) {
-        if (status.state == component::player_state::HIT || !input.down || !ground.grounded) {
+        bool const busy = status.state == component::player_state::HIT
+            || status.state == component::player_state::SHIELD;
+
+        if (busy || !input.down || !ground.grounded) {
             continue;
         }
         drop.time_left = component::DEFAULT_DROP_TIME;

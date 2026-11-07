@@ -18,13 +18,15 @@ namespace engine::net {
 
 // One game instance, with its own thread.
 // Game needs Game(PacketsQueue<Packet> &roomQueue, NetworkServer &network), run(), stop()
+// The game reads its packets from the in-queue. When it refuses a client by itself, it pushes
+// a Rules::ROOM_LEAVE for that client to the out-queue, so the RoomManager puts it back in the lobby.
 template <typename Game>
 struct Room {
     Room(uint8_t id, NetworkServer &network);
     ~Room();
 
     uint8_t id;
-    PacketsQueue<Packet> queue;
+    PacketsQueue<Packet> queue; // in: manager -> game, out: game -> manager
     Game game;
     std::thread thread;
 };

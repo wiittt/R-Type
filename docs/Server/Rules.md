@@ -9,8 +9,11 @@ Code: [rules.hpp](../../include/game/rules.hpp), [rules.cpp](../../src/game/rule
 ```sh
 ./r-type_server                         # port 4242, rules from config/rules.json
 ./r-type_server 4242 my_rules.json      # another rules file
+./r-type_server --help                  # usage
 ```
 
+- The port must be a whole number from 1 to 65535: `70000`, `42abc`, `-1` or an empty string are refused. At most two arguments are accepted.
+- A wrong argument stops the server with exit code 84 and prints the usage.
 - Without a second argument, the server reads `config/rules.json`. If that file does not exist, it uses the default rules.
 - A file given on the command line must exist.
 - An invalid file stops the server with exit code 84 and an error that names the wrong key.
@@ -66,6 +69,15 @@ What the server does after a KO:
 - Outside FIGHTING (WAITING, MATCH_OVER): the fall is free, the life is given back.
 - In every case, an attack in progress is cancelled and the last hitter is forgotten.
 
+## Shield
+
+Holding SHIELD on the ground puts the character in the SHIELD state ([HandleShield.cpp](../../src/server/smash/HandleShield.cpp)):
+
+- It cannot move: no running, no jump, no drop through the one-way platform, and it does not turn around.
+- It cannot attack: ATTACK and SPECIAL are ignored. Pressed at the same time as SHIELD, the shield wins.
+- Every hit is blocked (melee attack, projectile or rock): no damage, no knockback, no hitstun, and the last hitter does not change. The projectile or the rock still breaks on it.
+- It only starts from IDLE on the ground: not in the air, not during an attack or a hitstun. It ends as soon as the button is released.
+- The SNAPSHOT sends the state SHIELD. There is no time limit.
 
 ## Match flow
 

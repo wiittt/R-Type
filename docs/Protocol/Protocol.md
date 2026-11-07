@@ -483,7 +483,7 @@ Example: the player in slot 1 knocked out by slot 0 with 2 lives left gives `40 
 | 2 | `0x04` | JUMP | Up arrow |
 | 3 | `0x08` | ATTACK (melee) | X |
 | 4 | `0x10` | SPECIAL (ranged) | C |
-| 5 | `0x20` | SHIELD | V |
+| 5 | `0x20` | SHIELD (held on the ground) | V |
 | 6 | `0x40` | DOWN (drop through a one-way platform) | |
 
 These are the keys of our client. Keys are chosen by the client and are not part of the protocol.
@@ -517,7 +517,7 @@ These are the keys of our client. Keys are chosen by the client and are not part
 | 3 | ATTACK | Melee attack |
 | 4 | SPECIAL | Shooting a projectile |
 | 5 | HIT | Stunned after being hit |
-| 6 | SHIELD | Shielding |
+| 6 | SHIELD | Shielding on the ground: does not move or attack, every hit is blocked. See [Match rules](../Server/Rules.md#shield) |
 
 ## 8. Timing and reliability
 
@@ -548,10 +548,10 @@ The server only knows a client is alive because it receives datagrams from it.
 
 | Where the client is | Removed after this long without a datagram |
 |---|---|
-| In a room | 3 s. The other players receive PLAYER_LEFT |
+| In a room | 5 s. The other players receive PLAYER_LEFT |
 | In the lobby | 5 s |
 
-A player removed from its room by the timeout is not in the game any more. Its next PLAYER_INPUTs are ignored until it sends JOIN_ROOM again.
+A shorter silence (a lag spike, for example) does not take the player out of its match. A client removed by the timeout is forgotten by the server: to come back, it starts again with CONNECT_REQUEST.
 
 ## 9. Errors and robustness
 
@@ -562,7 +562,7 @@ The server never trusts what it receives:
 - A message with an unknown opcode is ignored.
 - Bytes after the end of a message are ignored.
 - Game messages (PLAYER_READY, PLAYER_INPUT) from a client that is not in a room are ignored.
-- The server keeps a limited number of client addresses (32: 8 rooms × 4 players). Datagrams from more addresses are dropped, so a flood of fake clients cannot fill the memory.
+- The server keeps a limited number of client addresses (32: 8 rooms × 4 players), so a flood of fake clients cannot fill the memory. When the table is full, a new address takes the place of the lobby client silent for the longest: a flood can never push out a player who is in a room.
 - Counts are bounded: `roomCount` ≤ 8, `playerCount` ≤ 4, `entityCount` ≤ 64.
 
 A client SHOULD apply the same rules to what it receives:
