@@ -74,18 +74,21 @@ void SmashServer::applyHits(Player &attacker)
             if (victim.entity != victimEntity || alreadyHit)
                 continue;
             attacker.attackHits.push_back(victimEntity);
-            hitPlayer(victim, box, attacker.facingLeft);
+            hitPlayer(victim, box, attacker.facingLeft, attacker.slot);
         }
     }
     positions[*attacker.attack]->p = positions[attacker.entity]->p; // the hitbox follows the character
 }
 
-// The more damage the victim has, the further it flies
-void SmashServer::hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft)
+// The more damage the victim has, the further it flies. attackerSlot gets the KO if the victim falls.
+void SmashServer::hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft, uint8_t attackerSlot)
 {
+    if (victim.eliminated)
+        return;
     component::damage &damage = *_registry.get_components<component::damage>()[victim.entity];
     vec2 direction{towardLeft ? -KNOCKBACK_DIR.x : KNOCKBACK_DIR.x, KNOCKBACK_DIR.y};
 
+    victim.lastHitBy = attackerSlot;
     damage.percentage += box.base_damage;
     _registry.get_components<component::velocity>()[victim.entity]->v =
         direction * (box.base_knockback + box.knockback_scale * damage.percentage);

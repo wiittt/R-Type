@@ -59,6 +59,24 @@ void Hud::drawPlayerCard(sf::RenderWindow &window, const PlayerHudInfo &player, 
     }
 }
 
+void Hud::drawTimer(sf::RenderWindow &window, int seconds) const
+{
+    sf::Vector2f size = window.getView().getSize();
+    std::string zero = seconds % 60 < 10 ? "0" : "";
+    std::string text = std::to_string(seconds / 60) + ":" + zero + std::to_string(seconds % 60);
+    sf::Color color = seconds <= TIMER_WARNING ? sf::Color::Red : sf::Color::White;
+
+    drawCenteredText(window, text, TIMER_TEXT_SIZE, color,
+        {size.x / 2.f, CARD_MARGIN_TOP + CARD_HEIGHT + TIMER_MARGIN_TOP});
+}
+
+void Hud::drawCountdown(sf::RenderWindow &window, int seconds) const
+{
+    sf::Vector2f size = window.getView().getSize();
+
+    drawCenteredText(window, std::to_string(seconds), COUNTDOWN_TEXT_SIZE, sf::Color::White, size / 2.f);
+}
+
 void Hud::drawMessage(sf::RenderWindow &window, const std::string &title,
     const std::string &subtitle, sf::Color color) const
 {

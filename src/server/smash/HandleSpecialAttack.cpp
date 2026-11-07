@@ -37,6 +37,7 @@ void SmashServer::updateProjectiles()
     auto &hitBoxes = _registry.get_components<component::hit_box>();
     auto &velocities = _registry.get_components<component::velocity>();
     auto &touches = _registry.get_components<component::touches>();
+    auto &owners = _registry.get_components<component::owner>();
     std::vector<std::size_t> projectiles;
 
     for (auto &&[id, box, vel] : indexed_zipper(hitBoxes, velocities))
@@ -46,10 +47,12 @@ void SmashServer::updateProjectiles()
 
         if (victims.empty())
             continue;
+        uint8_t shooter = id < owners.size() && owners[id] ? slotOf(owners[id]->id) : smashPacket::NO_SLOT;
+
         for (std::size_t victimEntity : victims) {
             for (auto &entry : _players) {
                 if (entry.second.entity == victimEntity)
-                    hitPlayer(entry.second, *hitBoxes[id], velocities[id]->v.x < 0.F);
+                    hitPlayer(entry.second, *hitBoxes[id], velocities[id]->v.x < 0.F, shooter);
             }
         }
         _registry.kill_entity(registry::entity_from_index(id));

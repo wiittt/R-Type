@@ -34,7 +34,7 @@ flowchart TB
 | `engine_core` | registry, sparse_array, zipper, timer, physics systems, config loader, draw list | nothing (nlohmann_json is private) |
 | `engine_network` | Asio encapsulation, packets | `engine_core`, Asio |
 | `engine_render` | SFML encapsulation (client) | `engine_core`, SFML |
-| `smash_game` | game components, `input_system`, registration | `engine_core` |
+| `smash_game` | game components, `input_system`, registration, match rules file ([Rules](../Server/Rules.md)) | `engine_core` (nlohmann_json is private) |
 
 Build only what you need: `cmake -DBUILD_CLIENT=OFF ..` builds the server without SFML.
 

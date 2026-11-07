@@ -18,6 +18,7 @@ namespace smashPacket {
 
 constexpr uint8_t MAX_ENTITIES = 64;
 constexpr uint8_t NO_SLOT = 0xFF;
+constexpr uint16_t NO_TIMER = 0xFFFF; // Snapshot::timeLeft when no time is counting down
 
 enum class OpCode : uint8_t {
     // 0x00 to 0x0F : Connection
@@ -82,6 +83,7 @@ struct Snapshot {
     MatchPhase phase = MatchPhase::WAITING;
     uint8_t round = 0;
     uint8_t winner = NO_SLOT;
+    uint16_t timeLeft = NO_TIMER; // s, COUNTDOWN or FIGHTING with a time limit
     std::vector<PlayerInfo> players;
     std::vector<EntityInfo> entities;
 };
