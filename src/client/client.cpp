@@ -27,6 +27,10 @@
 // player left: how long "P2 left the game" stays on screen, in seconds
 constexpr float LEFT_MESSAGE_TIME = 3.f;
 
+// shield: blue tint of the skin, and color of the rectangle without sprites
+const sf::Color SHIELD_TINT(110, 170, 255);
+const sf::Color SHIELD_COLOR(0, 120, 255);
+
 // one color per slot (4 players max)
 const sf::Color SLOT_COLORS[4] = {
     sf::Color::Red, sf::Color::Cyan, sf::Color::Green, sf::Color::Yellow
@@ -49,11 +53,13 @@ sf::Color slotColor(uint8_t slot, bool colorblind)
     return SLOT_COLORS[slot];
 }
 
-// a light version of the player color, to tint a colored sprite
-sf::Color spriteTint(uint8_t slot, bool colorblind)
+// shield: the character turns blue while he is protected
+sf::Color spriteTint(const EntityInfo &entity)
 {
-    sf::Color color = slotColor(slot, colorblind);
-    return sf::Color((color.r + 255) / 2, (color.g + 255) / 2, (color.b + 255) / 2);
+    if (entity.state == EntityState::SHIELD)
+        return SHIELD_TINT;
+    // white keeps the real colors of the skin
+    return sf::Color::White;
 }
 
 std::string playerName(uint8_t slot)
@@ -217,7 +223,7 @@ void drawEntity(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const En
         skin = mySkin;
 
     // players are drawn with their animation when the sprites are there
-    if (isPlayer && skins[skin].drawPlayer(window, entity, spriteTint(entity.slot, colorblind))) {
+    if (isPlayer && skins[skin].drawPlayer(window, entity, spriteTint(entity))) {
         if (entity.slot == mySlot)
             drawMarker(window, entity);
         drawPlayerName(window, hud, entity, colorblind);
@@ -233,6 +239,8 @@ void drawEntity(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const En
         shape.setFillColor(sf::Color(255, 220, 0));
     else if (entity.type == EntityType::ROCK)
         shape.setFillColor(sf::Color(130, 90, 50));
+    else if (entity.state == EntityState::SHIELD)
+        shape.setFillColor(SHIELD_COLOR);
     else
         shape.setFillColor(slotColor(entity.slot, colorblind));
 
