@@ -113,6 +113,10 @@ class SmashServer {
         void applyHits(Player &attacker);
         void hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft, uint8_t attackerSlot);
 
+        // Shield (HandleShield.cpp)
+        void updateShield(Player &player, bool shieldHeld);
+        bool isShielding(const Player &player) const;
+
         // Special attack (HandleSpecialAttack.cpp)
         void startSpecial(Player &player);
         void updateProjectiles();

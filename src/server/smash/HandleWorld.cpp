@@ -67,7 +67,6 @@ void SmashServer::applyInputs()
     for (auto &entry : _players) {
         Player &player = entry.second;
         component::input_actions &input = *inputs[player.entity];
-        bool idle = states[player.entity]->state == component::player_state::IDLE;
         uint8_t buttons = canPlay(player) ? player.buttons : 0; // frozen in COUNTDOWN, MATCH_OVER or when out
 
         input.left = (buttons & smashPacket::Button::LEFT) != 0;
@@ -77,8 +76,11 @@ void SmashServer::applyInputs()
         input.attack = (buttons & smashPacket::Button::ATTACK) != 0;
         input.special = (buttons & smashPacket::Button::SPECIAL) != 0;
         input.shield = (buttons & smashPacket::Button::SHIELD) != 0;
+        updateShield(player, input.shield); // before the attacks: a shield blocks them
+        bool idle = states[player.entity]->state == component::player_state::IDLE;
+
         if (input.left != input.right && idle)
-            player.facingLeft = input.left; // no turning during attack or hit
+            player.facingLeft = input.left; // no turning during attack, hit or shield
         if (input.attack && !player.attackHeld && idle)
             startAttack(player);
         else if (input.special && !player.specialHeld && idle)
