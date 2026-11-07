@@ -55,6 +55,7 @@ void RoomManager<Rules>::joinRoom(int clientId, uint8_t roomId)
     }
     leaveRoom(clientId);
     client.room = roomId;
+    _network.setPinned(clientId, true); // a player is never forgotten to make room for a new address
     sendToRoom(*room, clientId, Rules::ROOM_JOIN);
 }
 
@@ -66,6 +67,8 @@ void RoomManager<Rules>::leaveRoom(int clientId)
 
     if (room != nullptr)
         sendToRoom(*room, clientId, Rules::ROOM_LEAVE);
+    if (client.room != -1)
+        _network.setPinned(clientId, false);
     client.room = -1;
 }
 
@@ -90,6 +93,21 @@ void RoomManager<Rules>::checkTimeouts()
     }
     for (int clientId : timedOut) {
         disconnect(clientId);
+    }
+    // NetworkServer forgets lobby clients to make room for new addresses (setPinned): past MAX_CLIENTS,
+    // the lobby clients silent for the longest are forgotten here too, so a flood cannot grow this map
+    while (_clients.size() > MAX_CLIENTS) {
+        auto oldest = _clients.end();
+
+        for (auto it = _clients.begin(); it != _clients.end(); ++it) {
+            bool older = oldest == _clients.end() || it->second.lastSeen < oldest->second.lastSeen;
+
+            if (it->second.room == -1 && older)
+                oldest = it;
+        }
+        if (oldest == _clients.end())
+            break;
+        disconnect(oldest->first);
     }
 }
 
