@@ -7,17 +7,6 @@
 
 #include "client/CharacterSelect.hpp"
 
-CharacterSelect::CharacterSelect()
-{
-    // for now the same sprite four times with a different color
-    _skins = {{
-        {"Red Knight", sf::Color(255, 140, 140)},
-        {"Blue Knight", sf::Color(140, 180, 255)},
-        {"Green Knight", sf::Color(140, 255, 140)},
-        {"Gold Knight", sf::Color(255, 230, 120)},
-    }};
-}
-
 void CharacterSelect::handleKey(sf::Keyboard::Key key)
 {
     if (_confirmed)
@@ -40,7 +29,7 @@ std::size_t CharacterSelect::getSelected() const
     return _selected;
 }
 
-void CharacterSelect::draw(sf::RenderWindow &window, const Hud &hud, SpriteRenderer &sprites) const
+void CharacterSelect::draw(sf::RenderWindow &window, const Hud &hud, SkinSprites &skins) const
 {
     // size of the HUD view, not of the window in pixels
     sf::Vector2f size = window.getView().getSize();
@@ -79,15 +68,15 @@ void CharacterSelect::draw(sf::RenderWindow &window, const Hud &hud, SpriteRende
         preview.width = static_cast<uint16_t>(PREVIEW_WIDTH);
         preview.height = static_cast<uint16_t>(PREVIEW_HEIGHT);
 
-        // without sprites a rectangle of the color of the character
-        if (!sprites.drawPlayer(window, preview, _skins[i].color)) {
+        // with its real colors, or a grey rectangle if its sprites are missing
+        if (!skins[i].drawPlayer(window, preview, sf::Color::White)) {
             sf::RectangleShape body({PREVIEW_WIDTH, PREVIEW_HEIGHT});
             body.setPosition({preview.x, preview.y});
-            body.setFillColor(_skins[i].color);
+            body.setFillColor(sf::Color(150, 150, 150));
             window.draw(body);
         }
 
-        hud.drawCenteredText(window, _skins[i].name, 24, frame,
+        hud.drawCenteredText(window, SKINS[i].name, 24, frame,
             {centerX, SELECT_CARD_TOP + SELECT_CARD_HEIGHT - 40.f});
     }
 

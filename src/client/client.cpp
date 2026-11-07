@@ -227,13 +227,19 @@ void drawPlayerName(sf::RenderWindow &window, Hud &hud, const EntityInfo &entity
         {entity.x + entity.width / 2.f, entity.y - 34.f});
 }
 
-void drawEntity(sf::RenderWindow &window, Hud &hud, SpriteRenderer &sprites, const EntityInfo &entity,
-    uint8_t mySlot, bool colorblind)
+void drawEntity(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const EntityInfo &entity,
+    uint8_t mySlot, std::size_t mySkin, bool colorblind)
 {
     bool isPlayer = entity.type == EntityType::PLAYER;
 
+    // skins: our character has the chosen skin, the others the first one
+    // until the server sends the skin of each player
+    std::size_t skin = 0;
+    if (entity.slot == mySlot)
+        skin = mySkin;
+
     // players are drawn with their animation when the sprites are there
-    if (isPlayer && sprites.drawPlayer(window, entity, spriteTint(entity.slot, colorblind))) {
+    if (isPlayer && skins[skin].drawPlayer(window, entity, spriteTint(entity.slot, colorblind))) {
         if (entity.slot == mySlot)
             drawMarker(window, entity);
         drawPlayerName(window, hud, entity, colorblind);
@@ -263,17 +269,17 @@ void drawEntity(sf::RenderWindow &window, Hud &hud, SpriteRenderer &sprites, con
 }
 
 // the game itself: platforms, players, projectiles
-void drawEntities(sf::RenderWindow &window, Hud &hud, SpriteRenderer &sprites, const Snapshot &snapshot,
-    uint8_t mySlot, bool colorblind)
+void drawEntities(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const Snapshot &snapshot,
+    uint8_t mySlot, std::size_t mySkin, bool colorblind)
 {
     // platforms first so the players are drawn on top of them
     for (const EntityInfo &entity : snapshot.entities) {
         if (entity.type == EntityType::PLATFORM)
-            drawEntity(window, hud, sprites, entity, mySlot, colorblind);
+            drawEntity(window, hud, skins, entity, mySlot, mySkin, colorblind);
     }
     for (const EntityInfo &entity : snapshot.entities) {
         if (entity.type != EntityType::PLATFORM)
-            drawEntity(window, hud, sprites, entity, mySlot, colorblind);
+            drawEntity(window, hud, skins, entity, mySlot, mySkin, colorblind);
     }
 }
 
@@ -338,10 +344,12 @@ int main(int ac, char **av)
     Controls controls;
     CharacterSelect selector;
 
-    // without sprites, the players are drawn as rectangles
-    SpriteRenderer sprites;
-    if (!sprites.load("assets/sprites/hero_knight"))
-        std::cerr << "No player sprites found, rectangles are used" << std::endl;
+    // skins: the animations of every character, a rectangle for the ones that are missing
+    SkinSprites skins;
+    for (std::size_t i = 0; i < SKIN_COUNT; i++) {
+        if (!skins[i].load(SKINS[i].folder))
+            std::cerr << "No sprites found in " << SKINS[i].folder << ", rectangles are used" << std::endl;
+    }
 
     // sound: the missing files are just not played
     Audio audio;
@@ -485,13 +493,13 @@ int main(int ac, char **av)
         // the game with its own view
         if (connection == ConnectionState::CONNECTED && snapshot) {
             window.setView(gameView(window.getSize()));
-            drawEntities(window, hud, sprites, *snapshot, mySlot, colorblind);
+            drawEntities(window, hud, skins, *snapshot, mySlot, selector.getSelected(), colorblind);
         }
 
         // then the HUD over it, with the view of the whole window
         window.setView(hudView(window.getSize()));
         if (connection == ConnectionState::CHOOSING) {
-            selector.draw(window, hud, sprites);
+            selector.draw(window, hud, skins);
             // settings: the key menu over the selection screen
             if (paused)
                 controls.draw(window, hud, "Settings");
