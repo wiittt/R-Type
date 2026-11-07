@@ -276,17 +276,17 @@ void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot
     hud.draw(window, hudPlayers);
 }
 
-// waiting screen: how many players are in the room, the match starts when it is full
+// waiting screen: how many players are in the room, the match starts when there are enough
 void drawWaiting(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot)
 {
     // size of the HUD view, not of the window in pixels
     sf::Vector2f size = window.getView().getSize();
     std::size_t count = snapshot.players.size();
     std::string title = "Waiting for players... (" + std::to_string(count) + "/"
-        + std::to_string(ROOM_MAX_PLAYERS) + ")";
+        + std::to_string(ROOM_MIN_PLAYERS) + ")";
 
-    // everybody is there: the server starts the countdown once they are all ready
-    if (count >= static_cast<std::size_t>(ROOM_MAX_PLAYERS))
+    // enough players: the server starts the countdown once they are all ready
+    if (count >= static_cast<std::size_t>(ROOM_MIN_PLAYERS))
         title = "Get ready!";
     // no dark layer: the players still see the arena and their character
     hud.drawCenteredText(window, title, 48, sf::Color::White, {size.x / 2.f, size.y / 2.f - 40.f});
