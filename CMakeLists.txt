@@ -10,16 +10,18 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # Build only what you need: the server does not need SFML.
 option(BUILD_SERVER "Build the server" ON)
 option(BUILD_CLIENT "Build the client (needs SFML)" ON)
+option(BUILD_TESTS "Build the tests (run them with ctest)" OFF)
+option(SANITIZERS "ASan + UBSan on the tests" OFF)
 
 # Dependencies installed by conan (see conanfile.txt).
 find_package(asio REQUIRED)
 if(BUILD_CLIENT)
-    find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System)
+    find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System Audio)
 endif()
 find_package(Threads REQUIRED)
 find_package(nlohmann_json REQUIRED)
 
-# Layers, bottom to top
+# Layers, bottom to top: engine -> game rules -> protocol -> server / client
 add_subdirectory(src/engine)
 add_subdirectory(src/game)
 add_subdirectory(src/protocol)
@@ -28,4 +30,8 @@ if(BUILD_SERVER)
 endif()
 if(BUILD_CLIENT)
     add_subdirectory(src/client)
+endif()
+if(BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
 endif()

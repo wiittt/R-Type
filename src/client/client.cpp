@@ -15,6 +15,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "client/Audio.hpp"
 #include "client/CharacterSelect.hpp"
 #include "client/ClientMessages.hpp"
 #include "client/Controls.hpp"
@@ -27,17 +28,27 @@ const sf::Color SLOT_COLORS[4] = {
     sf::Color::Red, sf::Color::Cyan, sf::Color::Green, sf::Color::Yellow
 };
 
-sf::Color slotColor(uint8_t slot)
+// colorblind: the same slots with colors any colorblind player can tell apart (Okabe-Ito palette)
+const sf::Color COLORBLIND_COLORS[4] = {
+    sf::Color(230, 159, 0),     // orange
+    sf::Color(0, 114, 178),     // blue
+    sf::Color(204, 121, 167),   // pink
+    sf::Color(240, 228, 66)     // yellow
+};
+
+sf::Color slotColor(uint8_t slot, bool colorblind)
 {
-    if (slot < 4)
-        return SLOT_COLORS[slot];
-    return sf::Color::White;
+    if (slot >= 4)
+        return sf::Color::White;
+    if (colorblind)
+        return COLORBLIND_COLORS[slot];
+    return SLOT_COLORS[slot];
 }
 
 // a light version of the player color, to tint a colored sprite
-sf::Color spriteTint(uint8_t slot)
+sf::Color spriteTint(uint8_t slot, bool colorblind)
 {
-    sf::Color color = slotColor(slot);
+    sf::Color color = slotColor(slot, colorblind);
     return sf::Color((color.r + 255) / 2, (color.g + 255) / 2, (color.b + 255) / 2);
 }
 
@@ -63,6 +74,42 @@ void chooseRoom(engine::net::NetworkClient &network, const std::vector<RoomInfo>
         }
     }
     sendCreateRoom(network);
+}
+
+// sound: the character of a slot in a snapshot, nullptr if he is not in it
+const EntityInfo *findCharacter(const Snapshot &snapshot, uint8_t slot)
+{
+    for (const EntityInfo &entity : snapshot.entities) {
+        if (entity.type == EntityType::PLAYER && entity.slot == slot)
+            return &entity;
+    }
+    return nullptr;
+}
+
+// sound: the server sends no event, so we compare the new snapshot with the previous one
+void playSnapshotSounds(Audio &audio, const Snapshot &before, const Snapshot &after)
+{
+    // a character who starts an action
+    for (const EntityInfo &entity : after.entities) {
+        if (entity.type != EntityType::PLAYER)
+            continue;
+        const EntityInfo *old = findCharacter(before, entity.slot);
+        if (old == nullptr || old->state == entity.state)
+            continue;
+        if (entity.state == EntityState::JUMP)
+            audio.play(SoundEffect::JUMP);
+        else if (entity.state == EntityState::ATTACK || entity.state == EntityState::SPECIAL)
+            audio.play(SoundEffect::ATTACK);
+        else if (entity.state == EntityState::HIT)
+            audio.play(SoundEffect::HIT);
+    }
+    // a player who lost a life
+    for (const PlayerInfo &player : after.players) {
+        for (const PlayerInfo &old : before.players) {
+            if (old.slot == player.slot && player.lives < old.lives)
+                audio.play(SoundEffect::KO);
+        }
+    }
 }
 
 // PS5 controller buttons held down, nothing if no controller is plugged
@@ -147,12 +194,23 @@ void drawMarker(sf::RenderWindow &window, const EntityInfo &entity)
     window.draw(arrow);
 }
 
-void drawEntity(sf::RenderWindow &window, SpriteRenderer &sprites, const EntityInfo &entity, uint8_t mySlot)
+// colorblind: the name above each character, so the players are not told apart by the color only
+void drawPlayerName(sf::RenderWindow &window, Hud &hud, const EntityInfo &entity, bool colorblind)
 {
+    hud.drawCenteredText(window, playerName(entity.slot), 18, slotColor(entity.slot, colorblind),
+        {entity.x + entity.width / 2.f, entity.y - 34.f});
+}
+
+void drawEntity(sf::RenderWindow &window, Hud &hud, SpriteRenderer &sprites, const EntityInfo &entity,
+    uint8_t mySlot, bool colorblind)
+{
+    bool isPlayer = entity.type == EntityType::PLAYER;
+
     // players are drawn with their animation when the sprites are there
-    if (entity.type == EntityType::PLAYER && sprites.drawPlayer(window, entity, spriteTint(entity.slot))) {
+    if (isPlayer && sprites.drawPlayer(window, entity, spriteTint(entity.slot, colorblind))) {
         if (entity.slot == mySlot)
             drawMarker(window, entity);
+        drawPlayerName(window, hud, entity, colorblind);
         return;
     }
 
@@ -166,32 +224,35 @@ void drawEntity(sf::RenderWindow &window, SpriteRenderer &sprites, const EntityI
     else if (entity.type == EntityType::ROCK)
         shape.setFillColor(sf::Color(130, 90, 50));
     else
-        shape.setFillColor(slotColor(entity.slot));
+        shape.setFillColor(slotColor(entity.slot, colorblind));
 
     // a white border shows which character is ours
-    if (entity.type == EntityType::PLAYER && entity.slot == mySlot) {
+    if (isPlayer && entity.slot == mySlot) {
         shape.setOutlineColor(sf::Color::White);
         shape.setOutlineThickness(2.f);
     }
     window.draw(shape);
+    if (isPlayer)
+        drawPlayerName(window, hud, entity, colorblind);
 }
 
 // the game itself: platforms, players, projectiles
-void drawEntities(sf::RenderWindow &window, SpriteRenderer &sprites, const Snapshot &snapshot, uint8_t mySlot)
+void drawEntities(sf::RenderWindow &window, Hud &hud, SpriteRenderer &sprites, const Snapshot &snapshot,
+    uint8_t mySlot, bool colorblind)
 {
     // platforms first so the players are drawn on top of them
     for (const EntityInfo &entity : snapshot.entities) {
         if (entity.type == EntityType::PLATFORM)
-            drawEntity(window, sprites, entity, mySlot);
+            drawEntity(window, hud, sprites, entity, mySlot, colorblind);
     }
     for (const EntityInfo &entity : snapshot.entities) {
         if (entity.type != EntityType::PLATFORM)
-            drawEntity(window, sprites, entity, mySlot);
+            drawEntity(window, hud, sprites, entity, mySlot, colorblind);
     }
 }
 
 // one card per player with his percent and his lives
-void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot)
+void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, bool colorblind)
 {
     std::vector<PlayerHudInfo> hudPlayers;
 
@@ -200,7 +261,7 @@ void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot
         info.name = playerName(player.slot);
         info.percent = player.damage;
         info.lives = player.lives;
-        info.color = slotColor(player.slot);
+        info.color = slotColor(player.slot, colorblind);
         hudPlayers.push_back(info);
     }
     hud.draw(window, hudPlayers);
@@ -208,7 +269,7 @@ void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot
 
 // 3, 2, 1 before the fight, the timer if the match has a time limit
 // game over: the end screen while the server shows the results (MATCH_OVER), then a new match starts
-void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot)
+void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, bool colorblind)
 {
     bool hasTimer = snapshot.timeLeft != smashPacket::NO_TIMER;
     std::string subtitle = "Next match in a few seconds (Escape to quit)";
@@ -222,7 +283,8 @@ void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot)
     if (snapshot.winner == smashPacket::NO_SLOT)
         hud.drawMessage(window, "Draw!", subtitle, sf::Color::White);
     else
-        hud.drawMessage(window, playerName(snapshot.winner) + " wins!", subtitle, slotColor(snapshot.winner));
+        hud.drawMessage(window, playerName(snapshot.winner) + " wins!", subtitle,
+            slotColor(snapshot.winner, colorblind));
 }
 
 int main(int ac, char **av)
@@ -253,6 +315,13 @@ int main(int ac, char **av)
     SpriteRenderer sprites;
     if (!sprites.load("assets/sprites/hero_knight"))
         std::cerr << "No player sprites found, rectangles are used" << std::endl;
+
+    // sound: the missing files are just not played
+    Audio audio;
+    audio.load(SOUNDS_FOLDER);
+    audio.setVolumes(static_cast<float>(controls.getMusicVolume()),
+        static_cast<float>(controls.getEffectsVolume()));
+    audio.playMusic();
 
     // the game starts on the character selection, the connection comes after
     ConnectionState connection = ConnectionState::CHOOSING;
@@ -292,6 +361,10 @@ int main(int ac, char **av)
             }
         }
 
+        // sound: the volumes of the settings, heard right away
+        audio.setVolumes(static_cast<float>(controls.getMusicVolume()),
+            static_cast<float>(controls.getEffectsVolume()));
+
         // the character is chosen: now we connect to the server
         if (connection == ConnectionState::CHOOSING && selector.isConfirmed()) {
             connection = ConnectionState::CONNECTING;
@@ -324,7 +397,12 @@ int main(int ac, char **av)
                 } else if (opcode == OpCode::SNAPSHOT) {
                     // packet numbering: a late or duplicated snapshot is older than the one on screen
                     if (!snapshot || isNewer(sequence, snapshotSequence)) {
-                        snapshot = smashPacket::readSnapshot(packet);
+                        Snapshot next = smashPacket::readSnapshot(packet);
+
+                        // sound: what changed since the previous snapshot
+                        if (snapshot)
+                            playSnapshotSounds(audio, *snapshot, next);
+                        snapshot = next;
                         snapshotSequence = sequence;
                     }
                 }
@@ -359,12 +437,15 @@ int main(int ac, char **av)
             sendInput(network, buttons);
         }
 
+        // colorblind: the option chosen in the settings, for every color of this frame
+        bool colorblind = controls.isColorblind();
+
         window.clear(sf::Color(20, 20, 40));
 
         // the game with its own view
         if (connection == ConnectionState::CONNECTED && snapshot) {
             window.setView(gameView(window.getSize()));
-            drawEntities(window, sprites, *snapshot, mySlot);
+            drawEntities(window, hud, sprites, *snapshot, mySlot, colorblind);
         }
 
         // then the HUD over it, with the view of the whole window
@@ -380,13 +461,13 @@ int main(int ac, char **av)
             hud.drawMessage(window, "Connection refused",
                 "Server full or match already started (Escape to quit)", sf::Color::Red);
         } else if (snapshot) {
-            drawPlayersHud(window, hud, *snapshot);
-            drawPhase(window, hud, *snapshot);
+            drawPlayersHud(window, hud, *snapshot, colorblind);
+            drawPhase(window, hud, *snapshot, colorblind);
             if (paused)
                 controls.draw(window, hud, "Paused");
         } else {
             hud.drawMessage(window, "Connected as " + playerName(mySlot),
-                "Waiting for the server...", slotColor(mySlot));
+                "Waiting for the server...", slotColor(mySlot, colorblind));
         }
         window.display();
     }
