@@ -36,7 +36,10 @@ class SmashServer {
         static constexpr vec2 PLATFORM_POS{490.F, 410.F};
         static constexpr vec2 PLATFORM_SIZE{300.F, 20.F};
         static constexpr float SPAWN_Y = 300.F;
-        static constexpr float FALL_LIMIT = 1000.F; // below that the player goes back to its spawn point
+        // KO (ko_system): the center of a character leaves this box. Below: the old fall limit.
+        // Sides and top leave room for the knockback of a hit, as a blast zone
+        static constexpr vec2 ARENA_MIN{-300.F, -600.F};
+        static constexpr vec2 ARENA_MAX{1580.F, 1040.F};
 
         // Match: WAITING -> COUNTDOWN -> FIGHTING -> MATCH_OVER -> WAITING
         static constexpr std::size_t MIN_PLAYERS = 2; // all of them ready to start a match
@@ -105,7 +108,8 @@ class SmashServer {
         std::size_t spawnCharacter(uint8_t slot);
         static vec2 spawnPoint(uint8_t slot);
         void applyInputs();
-        void respawnFallenPlayers();
+        void rememberLives();
+        void applyKnockOuts();
         void placeAtSpawn(Player &player);
         void removeFromArena(Player &player);
 
@@ -135,7 +139,8 @@ class SmashServer {
         void endMatch();
         void backToWaiting();
         void resetPlayers();
-        void onFall(Player &player);
+        void onKnockOut(Player &player);
+        bool isEliminated(const Player &player) const;
         uint8_t findWinner() const; // NO_SLOT: draw
         int startLives() const;
         bool canPlay(const Player &player) const;

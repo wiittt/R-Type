@@ -31,7 +31,7 @@ struct Player {
     std::chrono::steady_clock::time_point lastSeen = std::chrono::steady_clock::now();
 
     // Match (HandleMatch.cpp)
-    bool eliminated = false; // no life left: out of the arena until the next match
+    int livesBeforeStep = 0; // lives before the systems run: ko_system took one if it went down
     uint8_t lastHitBy = smashPacket::NO_SLOT; // slot credited with the KO if it falls
     int kos = 0;   // timer mode: players it knocked out
     int falls = 0; // timer mode: times it fell

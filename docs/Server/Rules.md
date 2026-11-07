@@ -41,12 +41,31 @@ Code: [rules.hpp](../../include/game/rules.hpp), [rules.cpp](../../src/game/rule
 
 | | `lives` | `timer` |
 | --- | --- | --- |
-| A player falls off the stage | Loses a life. At 0 lives they are out until the next match | Respawns. Their score goes down by 1, and the last player who hit them gets +1 |
+| A player is knocked out (see [Knock-outs](#knock-outs)) | Loses a life. At 0 lives they are out until the next match | Respawns. Their score goes down by 1, and the last player who hit them gets +1 |
 | The match ends | When one player or none is left in the arena | When the time is up |
 | Winner | The last player in the arena. Nobody left (the last two fell during the same tick) is a draw | The best score (KOs - falls). A tie is a draw |
 | HUD | One square per life | The time left. Lives are sent as 0, so no squares |
 
 In both modes, if every other player leaves during the match, the player who stays wins.
+
+## Knock-outs
+
+A player is knocked out when the center of their character leaves the arena: the box from (-300, -600) to (1580, 1040), `ARENA_MIN` / `ARENA_MAX` in [SmashServer.hpp](../../include/server/smash/SmashServer.hpp). The bottom is a fall off the stage. The sides and the top are reached when a hit sends a damaged player flying.
+
+The detection and the respawn are done by the ECS, not by the server:
+
+| Who | What |
+| --- | --- |
+| `ko_system` ([game_systems.cpp](../../src/game/game_systems.cpp)) | Runs with the physics systems. A character (`lives` + `spawn_point`) out of the `arena_bounds` entity loses a life. With lives left, it goes back to its `spawn_point` with no speed, no damage and state IDLE. At 0, it gets the `eliminated` marker |
+| The server ([HandleWorld.cpp](../../src/server/smash/HandleWorld.cpp), `onKnockOut` in [HandleMatch.cpp](../../src/server/smash/HandleMatch.cpp)) | Notices the KO (a life went away during the step) and applies the match rules, which `ko_system` does not know |
+
+What the server does after a KO:
+
+- `lives` mode, during FIGHTING: the life stays lost. An `eliminated` character is taken out of the arena (no body, no speed) until the next match.
+- `timer` mode, during FIGHTING: one fall more for the player, one KO for the last player who hit them, and the life is given back. Characters have 1 life in this mode, only so `ko_system` has one to take. The SNAPSHOT still sends 0.
+- Outside FIGHTING (WAITING, MATCH_OVER): the fall is free, the life is given back.
+- In every case, an attack in progress is cancelled and the last hitter is forgotten.
+
 
 ## Match flow
 
