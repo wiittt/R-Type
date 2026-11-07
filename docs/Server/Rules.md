@@ -58,10 +58,16 @@ WAITING ──► COUNTDOWN ──► FIGHTING ──► MATCH_OVER ──► WA
 | --- | --- | --- |
 | WAITING | Players can join and move around. Falls cost nothing | At least 2 players are in the room and all of them sent PLAYER_READY |
 | COUNTDOWN | Everybody is put back on their spawn point with full lives and no damage. Inputs are ignored | After 3 s. If a player leaves and fewer than 2 are left, the room goes back to WAITING |
-| FIGHTING | The rules above apply | See [Modes](#modes) |
+| FIGHTING | The rules above apply. A rock falls on the stage every 4 s (see [Falling rocks](#falling-rocks)) | See [Modes](#modes) |
 | MATCH_OVER | `winner` is in the SNAPSHOT. Inputs are ignored | After 5 s. Every player must send PLAYER_READY again |
 
 Nobody can join a room once it left WAITING. The SNAPSHOT field `timeLeft` holds the seconds left in COUNTDOWN, and in FIGHTING in `timer` mode (see [Protocol](../Protocol/Protocol.md#snapshot-0x30)).
+
+### Falling rocks
+
+The arena event of the match, in [HandleRocks.cpp](../../src/server/smash/HandleRocks.cpp). Every `ROCK_INTERVAL` (4 s) of FIGHTING, a rock appears just above the screen at a random x over the stage, and falls slowly enough to be dodged (gravity × `ROCK_GRAVITY_SCALE`, about 1.1 s to reach the stage). It hits every player it touches (+`ROCK_DAMAGE` %, knockback away from the rock), then breaks on the first thing it touches. A rock hit gives the KO to nobody, and replaces the last player who hit the victim. The rocks still falling are removed when the match ends.
+
+In the ECS, a rock is a `hit_box` with a `velocity` and a `gravity_scale` but no `owner`: projectiles have an owner and no gravity, characters have no hit_box. So the engine's gravity, movement, hit report and lifetime systems handle it with no new component.
 
 The countdown and results durations, and the minimum number of players, are constants in [SmashServer.hpp](../../include/server/smash/SmashServer.hpp) (`COUNTDOWN_TIME`, `RESULTS_TIME`, `MIN_PLAYERS`).
 

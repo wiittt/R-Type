@@ -182,6 +182,7 @@ WAITING ──► COUNTDOWN ──► FIGHTING ──► ROUND_OVER ──► FI
 
 - **WAITING:** players can join. Each player presses a key to send PLAYER_READY. The match starts when at least 2 players are in the room and all of them are ready.
 - **COUNTDOWN** (3 s, inputs ignored) then **FIGHTING:** nobody can join the room any more. `timeLeft` in SNAPSHOT gives the seconds left.
+- **Falling rocks** (arena event, FIGHTING only): every 4 s, a 50x50 ROCK entity appears just above the screen, at a random x over the stage, and falls. It hits the players it touches (+10 %, knocked away from the rock), then breaks on the first thing it touches: a player or the stage. A rock hit gives nobody the KO. The rocks still falling are removed when the match ends.
 - **ROUND_OVER:** not used yet, a match is one round.
 - **MATCH_OVER:** the match has a winner (`winner` in SNAPSHOT, `0xFF` for a draw). After 5 s the room goes back to WAITING, and players MUST send PLAYER_READY again for the next match.
 
@@ -503,7 +504,7 @@ These are the keys of our client. Keys are chosen by the client and are not part
 | 0 | PLAYER | A character. `slot` is its player |
 | 1 | PLATFORM | Solid ground |
 | 2 | PROJECTILE | A ranged attack. `slot` is the player who shot it |
-| 3 | ROCK | A falling rock (arena event) |
+| 3 | ROCK | A falling rock (arena event). `slot` is `0xFF`. See [Match](#match) |
 
 ### Entity state
 
@@ -592,4 +593,4 @@ What the server does today:
 | Sequence numbers | Sent on every datagram, both ways. The server applies its rule on PLAYER_INPUT, our client on SNAPSHOT |
 | Match phases, winner, lives or time limit | Done, see [Match rules](../Server/Rules.md). One round per match: ROUND_OVER is not used yet |
 | PLAYER_DIED | Defined, not sent yet |
-| ROCK entities | Defined, not spawned yet |
+| ROCK entities | Done: one every 4 s while FIGHTING |
