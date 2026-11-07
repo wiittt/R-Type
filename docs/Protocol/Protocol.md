@@ -69,7 +69,7 @@ Every datagram is a 2-byte **sequence number** followed by one **message**:
 - The **sequence number** says in which order the sender sent its datagrams. See [Sequence numbers](#sequence-numbers).
 - The **opcode** says what the message is and how to read the rest.
 - The **payload** follows. Its layout is given for each message in [Messages](#6-messages). Many messages have no payload.
-- A datagram MUST be **3 to 1400 bytes**. 1400 stays under the usual 1500-byte MTU, so a datagram is never split by IP. The largest message (a full SNAPSHOT) is 1306 bytes, so 1308 bytes with its sequence number.
+- A datagram MUST be **3 to 1400 bytes**. 1400 stays under the usual 1500-byte MTU, so a datagram is never split by IP. The largest message (a full SNAPSHOT) is 1308 bytes, so 1310 bytes with its sequence number.
 
 Sizes, offsets and examples in the rest of this document are for the **message**: add the 2 bytes of the sequence number in front to get the datagram. Example: PLAYER_INPUT with RIGHT and JUMP held, as the 8th datagram of a client (number 7), is `07 00 20 06`.
 
@@ -115,7 +115,7 @@ Opcodes are grouped by range:
 | `0x14` | [JOIN_ROOM](#join_room-0x14) | client → server | 2 | `roomId` u8 |
 | `0x15` | [LEAVE_ROOM](#leave_room-0x15) | client → server | 1 | none |
 | `0x20` | [PLAYER_INPUT](#player_input-0x20) | client → server | 2 | `buttons` u8 |
-| `0x30` | [SNAPSHOT](#snapshot-0x30) | server → client | 6 + 5 × players + 20 × entities | game state |
+| `0x30` | [SNAPSHOT](#snapshot-0x30) | server → client | 8 + 5 × players + 20 × entities | game state |
 | `0x40` | [PLAYER_DIED](#player_died-0x40) | server → client | 4 | `slot`, `killer`, `livesLeft` |
 
 ## 5. Session
@@ -181,9 +181,11 @@ WAITING ──► COUNTDOWN ──► FIGHTING ──► ROUND_OVER ──► FI
 ```
 
 - **WAITING:** players can join. Each player presses a key to send PLAYER_READY. The match starts when at least 2 players are in the room and all of them are ready.
-- **COUNTDOWN** then **FIGHTING:** nobody can join the room any more.
-- **ROUND_OVER:** a round has a winner (`winner` in SNAPSHOT). The next round starts.
-- **MATCH_OVER:** the match has a winner. The room goes back to WAITING, and players MUST send PLAYER_READY again for the next match.
+- **COUNTDOWN** (3 s, inputs ignored) then **FIGHTING:** nobody can join the room any more. `timeLeft` in SNAPSHOT gives the seconds left.
+- **ROUND_OVER:** not used yet, a match is one round.
+- **MATCH_OVER:** the match has a winner (`winner` in SNAPSHOT, `0xFF` for a draw). After 5 s the room goes back to WAITING, and players MUST send PLAYER_READY again for the next match.
+
+How a match ends (last player with lives, or a time limit) depends on the rules the server was started with: see [Match rules](../Server/Rules.md).
 
 ## 6. Messages
 
@@ -397,12 +399,15 @@ Header:
 | 1 | `phase` | u8 | [Match phase](#match-phase) |
 | 2 | `round` | u8 | Current round, starting at 1. 0 before the first round |
 | 3 | `winner` | u8 | Slot of the round or match winner, `0xFF` if none |
-| 4 | `playerCount` | u8 | 0 to 4 |
-| 5 | players | 5 bytes × `playerCount` | See [Player](#player) |
-| 5 + 5 × `playerCount` | `entityCount` | u8 | 0 to 64 |
-| 6 + 5 × `playerCount` | entities | 20 bytes × `entityCount` | See [Entity](#entity) |
+| 4 | `timeLeft` | u16 | Seconds left, rounded up: in COUNTDOWN, and in FIGHTING when the match has a time limit. `0xFFFF` otherwise |
+| 6 | `playerCount` | u8 | 0 to 4 |
+| 7 | players | 5 bytes × `playerCount` | See [Player](#player) |
+| 7 + 5 × `playerCount` | `entityCount` | u8 | 0 to 64 |
+| 8 + 5 × `playerCount` | entities | 20 bytes × `entityCount` | See [Entity](#entity) |
 
-Size: `6 + 5 × playerCount + 20 × entityCount` bytes, at most 1306 bytes. The server never sends more than 64 entities in one SNAPSHOT.
+Size: `8 + 5 × playerCount + 20 × entityCount` bytes, at most 1308 bytes. The server never sends more than 64 entities in one SNAPSHOT.
+
+A player who has no life left is still in the players (for the HUD) but its character is no longer in the entities.
 
 ##### Player
 
@@ -411,7 +416,7 @@ The score of one player, for the HUD. Offsets are from the start of the player.
 | Offset | Field | Type | |
 |---|---|---|---|
 | +0 | `slot` | u8 | 0 to 3 |
-| +1 | `lives` | u8 | Lives left in this round |
+| +1 | `lives` | u8 | Lives left. Always 0 when the match has a time limit (lives are unlimited) |
 | +2 | `damage` | u16 | Damage in %. The higher it is, the further the player flies when hit |
 | +4 | `wins` | u8 | Rounds won in this match |
 
@@ -435,7 +440,7 @@ Example: phase WAITING, 1 player (slot 0, 3 lives, 12 %, 0 wins) and 1 platform 
 
 ```
 30                                   SNAPSHOT
-00 00 FF                             WAITING, round 0, no winner
+00 00 FF FF FF                       WAITING, round 0, no winner, no timer
 01                                   1 player
    00 03 0C 00 00                    slot 0, 3 lives, 12 %, 0 wins
 01                                   1 entity
@@ -488,7 +493,7 @@ These are the keys of our client. Keys are chosen by the client and are not part
 | 0 | WAITING | Players join and send PLAYER_READY |
 | 1 | COUNTDOWN | The match is about to start |
 | 2 | FIGHTING | A round is being played |
-| 3 | ROUND_OVER | A round has a winner |
+| 3 | ROUND_OVER | A round has a winner (not used yet) |
 | 4 | MATCH_OVER | The match has a winner |
 
 ### Entity type
@@ -584,7 +589,7 @@ What the server does today:
 | Feature | Status |
 |---|---|
 | Connection, rooms, inputs, SNAPSHOT, PLAYER_LEFT | Done |
-| Sequence numbers | Sent on every datagram, both ways. The server applies its rule on PLAYER_INPUT. Our client does not apply its rule on SNAPSHOT yet |
-| Match phases | The phase stays WAITING: COUNTDOWN, rounds and winners are not done yet |
+| Sequence numbers | Sent on every datagram, both ways. The server applies its rule on PLAYER_INPUT, our client on SNAPSHOT |
+| Match phases, winner, lives or time limit | Done, see [Match rules](../Server/Rules.md). One round per match: ROUND_OVER is not used yet |
 | PLAYER_DIED | Defined, not sent yet |
 | ROCK entities | Defined, not spawned yet |

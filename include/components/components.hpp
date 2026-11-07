@@ -6,7 +6,7 @@
 */
 
 #ifndef COMPONENTS_HPP_
-    #define COMPONENTS_HPP_
+    #define COMPONENTS_HPP_ 
 
     #pragma once
     #include <cstdint>
@@ -31,7 +31,9 @@
         struct damage        { float percentage = 0.F; };// % de dégâts cumulés
 
         //? Arène
-        struct arena_bounds  { vec2 min; vec2 max; };    // px, zone de jeu (sortie = KO)
+        struct arena_bounds  { vec2 min; vec2 max; };    // px, zone de jeu (sortie = KO). Une seule entité.
+        struct spawn_point   { vec2 p; };                // px, où le joueur réapparaît après un KO
+        struct eliminated    {};                         // marqueur : plus de vies, ne joue plus
 
         //? Inputs
         struct input_actions {
