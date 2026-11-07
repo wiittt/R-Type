@@ -99,7 +99,6 @@ void SmashServer::sendSnapshot()
         smashPacket::PlayerInfo info;
 
         info.slot = player.slot;
-        // timer mode: lives are unlimited, sent as 0 so the HUD shows none
         info.lives = _rules.end == match_end::LIVES ? static_cast<uint8_t>(lives[player.entity]->lives) : 0;
         info.damage = static_cast<uint16_t>(damages[player.entity]->percentage);
         snapshot.players.push_back(info);

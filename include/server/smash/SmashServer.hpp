@@ -31,13 +31,9 @@ class SmashServer {
         static constexpr vec2 STAGE_POS{240.F, 560.F};
         static constexpr vec2 STAGE_SIZE{800.F, 60.F};
         static constexpr vec2 PLAYER_SIZE{50.F, 80.F};
-        // One-way platform in the middle, above the stage: jump through it from below, DOWN to drop.
-        // 150 px above the stage: a jump goes about 200 px up (jump speed² / 2 gravity)
         static constexpr vec2 PLATFORM_POS{490.F, 410.F};
         static constexpr vec2 PLATFORM_SIZE{300.F, 20.F};
         static constexpr float SPAWN_Y = 300.F;
-        // KO (ko_system): the center of a character leaves this box. Below: the old fall limit.
-        // Sides and top leave room for the knockback of a hit, as a blast zone
         static constexpr vec2 ARENA_MIN{-300.F, -600.F};
         static constexpr vec2 ARENA_MAX{1580.F, 1040.F};
 
@@ -66,14 +62,13 @@ class SmashServer {
         static constexpr float PROJECTILE_KNOCKBACK_SCALE = 3.F;  // px/s more per % of the target
         static constexpr float SPECIAL_DURATION = 0.35F;          // s in SPECIAL_ATTACK after a shot
 
-        // Arena event: a rock falls on a random spot of the stage every ROCK_INTERVAL while FIGHTING
         static constexpr vec2 ROCK_SIZE{50.F, 50.F};
-        static constexpr float ROCK_INTERVAL = 4.F;          // s between two rocks
-        static constexpr float ROCK_GRAVITY_SCALE = 0.4F;    // slow enough to be dodged
-        static constexpr float ROCK_LIFETIME = 5.F;          // s, in case it lands on nothing
-        static constexpr float ROCK_DAMAGE = 10.F;           // %
-        static constexpr float ROCK_KNOCKBACK = 300.F;       // px/s at 0%
-        static constexpr float ROCK_KNOCKBACK_SCALE = 5.F;   // px/s more per % of the target
+        static constexpr float ROCK_INTERVAL = 4.F;
+        static constexpr float ROCK_GRAVITY_SCALE = 0.4F;
+        static constexpr float ROCK_LIFETIME = 5.F;
+        static constexpr float ROCK_DAMAGE = 10.F;
+        static constexpr float ROCK_KNOCKBACK = 300.F;
+        static constexpr float ROCK_KNOCKBACK_SCALE = 5.F;
 
         // roomQueue: packets the RoomManager gives to this room. Answers go out through network.
         SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network);
@@ -125,7 +120,6 @@ class SmashServer {
         void updateProjectiles();
         void removeProjectiles(std::size_t ownerEntity);
 
-        // Arena event: falling rocks (HandleRocks.cpp)
         void updateRocks(float dt);
         void spawnRock();
         void removeRocks();
@@ -160,7 +154,7 @@ class SmashServer {
         float _phaseTimer = 0.F; // s left in COUNTDOWN, FIGHTING (timer mode) or MATCH_OVER
         uint8_t _round = 0;
         uint8_t _winner = smashPacket::NO_SLOT;
-        float _rockTimer = 0.F; // s before the next rock
+        float _rockTimer = 0.F;
         std::mt19937 _random{std::random_device{}()};
 };
 

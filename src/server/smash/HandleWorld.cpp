@@ -39,7 +39,7 @@ std::size_t SmashServer::spawnCharacter(uint8_t slot)
     _registry.add_component(character, component::velocity{});
     _registry.add_component(character, component::collider{PLAYER_SIZE, vec2{}});
     _registry.add_component(character, component::grounded{});
-    _registry.add_component(character, component::drop_through{}); // DOWN on a one-way platform
+    _registry.add_component(character, component::drop_through{});
     _registry.add_component(character, component::gravity_scale{});
     _registry.add_component(character, component::input_actions{});
     _registry.add_component(character, component::move_stats{});
@@ -88,8 +88,6 @@ void SmashServer::applyInputs()
     }
 }
 
-// ko_system (game_systems) runs with the other systems: it takes a life from a character that left
-// arena_bounds. The lives before and after the systems tell the server which players it knocked out.
 void SmashServer::rememberLives()
 {
     auto &lives = _registry.get_components<component::lives>();
@@ -126,8 +124,7 @@ void SmashServer::placeAtSpawn(Player &player)
     _registry.get_components<component::state>()[player.entity]->state = component::player_state::IDLE;
 }
 
-// Out of lives (ko_system gave it the eliminated marker): no body and no velocity, so the physics,
-// the hits and the snapshot skip its character
+// Out of lives: no body and no velocity, so the physics, the hits and the snapshot skip its character
 void SmashServer::removeFromArena(Player &player)
 {
     entity_t character = registry::entity_from_index(player.entity);

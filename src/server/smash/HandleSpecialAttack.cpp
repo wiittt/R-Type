@@ -31,8 +31,7 @@ void SmashServer::startSpecial(Player &player)
     player.stateTimer = SPECIAL_DURATION;
 }
 
-// Anything with a body stops a projectile, except one-way platforms: it hits the characters it touches,
-// then it is gone
+// Anything with a body stops a projectile: it hits the characters it touches, then it is gone
 void SmashServer::updateProjectiles()
 {
     auto &hitBoxes = _registry.get_components<component::hit_box>();

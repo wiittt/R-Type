@@ -126,10 +126,6 @@ void SmashServer::resetPlayers()
     }
 }
 
-// ko_system already took a life, and either put the character back on its spawn_point (no speed, no
-// damage) or marked it eliminated at 0. The match rules decide what the fall really costs:
-// lives mode in FIGHTING, the life is lost. Timer mode: one fall more, one KO for the last player who hit
-// it, and the life comes back. Outside FIGHTING, a fall is free: the life comes back too.
 void SmashServer::onKnockOut(Player &player)
 {
     entity_t character = registry::entity_from_index(player.entity);
@@ -145,7 +141,6 @@ void SmashServer::onKnockOut(Player &player)
     if (!fighting || _rules.end == match_end::TIMER) {
         _registry.get_components<component::lives>()[player.entity]->lives += 1;
         if (isEliminated(player)) {
-            // that was its last life: ko_system left it out of the arena
             _registry.remove_component<component::eliminated>(character);
             placeAtSpawn(player);
             return;
@@ -189,7 +184,7 @@ uint8_t SmashServer::findWinner() const
     return winner;
 }
 
-// Timer mode: unlimited lives (sent as 0), but ko_system needs one to take: it comes back after each fall
+// Timer mode: unlimited lives, sent as 0 so the HUD shows none
 int SmashServer::startLives() const
 {
     return _rules.end == match_end::LIVES ? _rules.lives : 1;

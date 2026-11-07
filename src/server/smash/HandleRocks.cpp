@@ -11,11 +11,6 @@
 #include "components/components.hpp"
 #include "engine/ecs/zipper_iterator.hpp"
 
-// Arena event: rocks fall on the stage during a fight.
-// A rock is a hit_box that falls (velocity + gravity_scale) and has no owner: projectiles have an owner
-// and no gravity, characters have no hit_box.
-
-// One rock every ROCK_INTERVAL while FIGHTING. A rock hits the players it touches, then breaks on anything.
 void SmashServer::updateRocks(float dt)
 {
     if (_phase == smashPacket::MatchPhase::FIGHTING) {
@@ -35,7 +30,7 @@ void SmashServer::updateRocks(float dt)
     for (auto &&[id, box, vel, scale] : indexed_zipper(hitBoxes, velocities, scales))
         rocks.push_back(id);
     for (std::size_t id : rocks) {
-        std::vector<std::size_t> victims = touches[id]->victims; // copy: a hit can kill entities
+        std::vector<std::size_t> victims = touches[id]->victims;
         component::hit_box box = *hitBoxes[id];
         float rockCenter = positions[id]->p.x + box.offset.x + box.size.x / 2.F;
 
@@ -47,14 +42,13 @@ void SmashServer::updateRocks(float dt)
                 float playerCenter = positions[player.entity]->p.x + PLAYER_SIZE.x / 2.F;
 
                 if (player.entity == victimEntity)
-                    hitPlayer(player, box, playerCenter < rockCenter, smashPacket::NO_SLOT); // pushed away from it
+                    hitPlayer(player, box, playerCenter < rockCenter, smashPacket::NO_SLOT);
             }
         }
         _registry.kill_entity(registry::entity_from_index(id));
     }
 }
 
-// Above the screen, anywhere over the stage
 void SmashServer::spawnRock()
 {
     std::uniform_real_distribution<float> spot(STAGE_POS.x, STAGE_POS.x + STAGE_SIZE.x - ROCK_SIZE.x);
@@ -69,7 +63,6 @@ void SmashServer::spawnRock()
     _registry.add_component(rock, component::lifetime{ROCK_LIFETIME});
 }
 
-// The fight is over: the rocks still falling must not hit anyone
 void SmashServer::removeRocks()
 {
     auto &hitBoxes = _registry.get_components<component::hit_box>();
