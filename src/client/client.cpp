@@ -273,6 +273,24 @@ void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot
     hud.draw(window, hudPlayers);
 }
 
+// waiting screen: how many players are in the room, the match starts when it is full
+void drawWaiting(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot)
+{
+    // size of the HUD view, not of the window in pixels
+    sf::Vector2f size = window.getView().getSize();
+    std::size_t count = snapshot.players.size();
+    std::string title = "Waiting for players... (" + std::to_string(count) + "/"
+        + std::to_string(ROOM_MAX_PLAYERS) + ")";
+
+    // everybody is there: the server starts the countdown once they are all ready
+    if (count >= static_cast<std::size_t>(ROOM_MAX_PLAYERS))
+        title = "Get ready!";
+    // no dark layer: the players still see the arena and their character
+    hud.drawCenteredText(window, title, 48, sf::Color::White, {size.x / 2.f, size.y / 2.f - 40.f});
+    hud.drawCenteredText(window, "P: settings   Escape: quit", 24, sf::Color(180, 180, 180),
+        {size.x / 2.f, size.y / 2.f + 20.f});
+}
+
 // 3, 2, 1 before the fight, the timer if the match has a time limit
 // game over: the end screen while the server shows the results (MATCH_OVER), then a new match starts
 void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, bool colorblind)
@@ -280,6 +298,8 @@ void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, boo
     bool hasTimer = snapshot.timeLeft != smashPacket::NO_TIMER;
     std::string subtitle = "Next match in a few seconds (Escape to quit)";
 
+    if (snapshot.phase == MatchPhase::WAITING)
+        drawWaiting(window, hud, snapshot);
     if (snapshot.phase == MatchPhase::COUNTDOWN && hasTimer)
         hud.drawCountdown(window, snapshot.timeLeft);
     if (snapshot.phase == MatchPhase::FIGHTING && hasTimer)
