@@ -112,32 +112,6 @@ void playSnapshotSounds(Audio &audio, const Snapshot &before, const Snapshot &af
     }
 }
 
-// game over: the match ends when a player has no life left, the one still alive wins
-// true when the match is over, winner is his slot or NO_SLOT for a draw
-bool findWinner(const Snapshot &snapshot, uint8_t &winner)
-{
-    bool someoneOut = false;
-    int alive = 0;
-
-    winner = smashPacket::NO_SLOT;
-    // alone in the room: nobody to win against
-    if (snapshot.players.size() < 2)
-        return false;
-    for (const PlayerInfo &player : snapshot.players) {
-        if (player.lives == 0) {
-            someoneOut = true;
-            continue;
-        }
-        alive++;
-        winner = player.slot;
-    }
-    if (!someoneOut)
-        return false;
-    if (alive != 1)
-        winner = smashPacket::NO_SLOT;
-    return true;
-}
-
 // PS5 controller buttons held down, nothing if no controller is plugged
 uint8_t readController()
 {
@@ -293,25 +267,24 @@ void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot
     hud.draw(window, hudPlayers);
 }
 
+// 3, 2, 1 before the fight, the timer if the match has a time limit
+// game over: the end screen while the server shows the results (MATCH_OVER), then a new match starts
 void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, bool colorblind)
 {
+    bool hasTimer = snapshot.timeLeft != smashPacket::NO_TIMER;
+    std::string subtitle = "Next match in a few seconds (Escape to quit)";
+
+    if (snapshot.phase == MatchPhase::COUNTDOWN && hasTimer)
+        hud.drawCountdown(window, snapshot.timeLeft);
+    if (snapshot.phase == MatchPhase::FIGHTING && hasTimer)
+        hud.drawTimer(window, snapshot.timeLeft);
     if (snapshot.phase != MatchPhase::MATCH_OVER)
         return;
     if (snapshot.winner == smashPacket::NO_SLOT)
-        hud.drawMessage(window, "Draw!", "", sf::Color::White);
+        hud.drawMessage(window, "Draw!", subtitle, sf::Color::White);
     else
-        hud.drawMessage(window, playerName(snapshot.winner) + " wins!", "",
+        hud.drawMessage(window, playerName(snapshot.winner) + " wins!", subtitle,
             slotColor(snapshot.winner, colorblind));
-}
-
-// game over: end screen when a player has no life left
-void drawGameOver(sf::RenderWindow &window, Hud &hud, uint8_t winner, bool colorblind)
-{
-    if (winner == smashPacket::NO_SLOT)
-        hud.drawMessage(window, "Draw!", "Press Escape to quit", sf::Color::White);
-    else
-        hud.drawMessage(window, playerName(winner) + " wins!", "Press Escape to quit",
-            slotColor(winner, colorblind));
 }
 
 int main(int ac, char **av)
@@ -353,14 +326,9 @@ int main(int ac, char **av)
     // the game starts on the character selection, the connection comes after
     ConnectionState connection = ConnectionState::CHOOSING;
     uint8_t mySlot = smashPacket::NO_SLOT;
-    bool ready = false;
     // settings: true while the key menu is open (pause in game, settings at launch)
     bool paused = false;
     std::optional<Snapshot> snapshot;
-
-    // game over: set once a player has no life left
-    bool gameOver = false;
-    uint8_t winner = smashPacket::NO_SLOT;
 
     // packet numbering: the last packet received, the snapshot on screen and the packets lost
     std::optional<uint16_t> lastSequence;
@@ -368,11 +336,11 @@ int main(int ac, char **av)
     unsigned int lostPackets = 0;
 
     sf::Clock retryClock;
+    sf::Clock readyClock;
 
     while (window.isOpen()) {
         // settings: the menu can be opened on the selection screen and in game
-        bool canOpenMenu = (connection == ConnectionState::CHOOSING || connection == ConnectionState::CONNECTED)
-            && !gameOver;
+        bool canOpenMenu = connection == ConnectionState::CHOOSING || connection == ConnectionState::CONNECTED;
 
         while (const auto event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>())
@@ -426,9 +394,8 @@ int main(int ac, char **av)
                     connection = ConnectionState::CONNECTED;
                 } else if (opcode == OpCode::CONNECT_REJECT) {
                     connection = ConnectionState::REJECTED;
-                } else if (opcode == OpCode::SNAPSHOT && !gameOver) {
+                } else if (opcode == OpCode::SNAPSHOT) {
                     // packet numbering: a late or duplicated snapshot is older than the one on screen
-                    // game over: the last image of the match stays on screen
                     if (!snapshot || isNewer(sequence, snapshotSequence)) {
                         Snapshot next = smashPacket::readSnapshot(packet);
 
@@ -444,21 +411,13 @@ int main(int ac, char **av)
             }
         }
 
-        // game over: the server has no KO yet, the client ends the match itself
-        if (!gameOver && snapshot && findWinner(*snapshot, winner)) {
-            gameOver = true;
-            paused = false;
-        }
-
-        // after a match, the player has to be ready again
-        if (snapshot && snapshot->phase == MatchPhase::MATCH_OVER)
-            ready = false;
-
         // no lobby screen: the player is ready as soon as he is in the lobby
+        // UDP can lose it: sent again until the match starts, also after a match
         bool inLobby = snapshot && snapshot->phase == MatchPhase::WAITING;
-        if (connection == ConnectionState::CONNECTED && inLobby && !ready) {
+        if (connection == ConnectionState::CONNECTED && inLobby
+            && readyClock.getElapsedTime().asSeconds() > CONNECT_RETRY_DELAY) {
             sendReady(network);
-            ready = true;
+            readyClock.restart();
         }
 
         // UDP can lose the request: send it again until the server answers
@@ -469,10 +428,11 @@ int main(int ac, char **av)
         }
 
         // every frame, also tells the server that we are still here
-        // in pause or after the game over no button is sent so the player stays still
+        // in pause no button is sent so the player stays still
+        // (the server ignores them during the countdown and the end screen)
         if (connection == ConnectionState::CONNECTED) {
             uint8_t buttons = 0;
-            if (!paused && !gameOver)
+            if (!paused)
                 buttons = readButtons(controls, window.hasFocus());
             sendInput(network, buttons);
         }
@@ -502,10 +462,7 @@ int main(int ac, char **av)
                 "Server full or match already started (Escape to quit)", sf::Color::Red);
         } else if (snapshot) {
             drawPlayersHud(window, hud, *snapshot, colorblind);
-            if (gameOver)
-                drawGameOver(window, hud, winner, colorblind);
-            else
-                drawPhase(window, hud, *snapshot, colorblind);
+            drawPhase(window, hud, *snapshot, colorblind);
             if (paused)
                 controls.draw(window, hud, "Paused");
         } else {

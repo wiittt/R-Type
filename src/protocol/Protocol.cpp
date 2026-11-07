@@ -16,6 +16,7 @@ void smashPacket::writeSnapshot(engine::net::Packet &packet, const Snapshot &sna
     packet.encodeAndPushData(snapshot.phase);
     packet.encodeAndPushData(snapshot.round);
     packet.encodeAndPushData(snapshot.winner);
+    packet.encodeAndPushData(snapshot.timeLeft);
 
     packet.encodeAndPushData(static_cast<uint8_t>(snapshot.players.size()));
     for (const PlayerInfo &player : snapshot.players) {
@@ -48,6 +49,7 @@ smashPacket::Snapshot smashPacket::readSnapshot(engine::net::Packet &packet)
     snapshot.phase = packet.decodeData<MatchPhase>();
     snapshot.round = packet.decodeData<uint8_t>();
     snapshot.winner = packet.decodeData<uint8_t>();
+    snapshot.timeLeft = packet.decodeData<uint16_t>();
 
     snapshot.players.resize(packet.decodeData<uint8_t>());
     for (PlayerInfo &player : snapshot.players) {
