@@ -24,6 +24,7 @@ Controls::Controls()
         {"Attack", sf::Keyboard::Key::X, Button::ATTACK},
         {"Special", sf::Keyboard::Key::C, Button::SPECIAL},
         {"Shield", sf::Keyboard::Key::V, Button::SHIELD},
+        {"Down", sf::Keyboard::Key::Down, Button::DOWN},
     }};
 }
 
