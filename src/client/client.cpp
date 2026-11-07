@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <iostream>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "client/Audio.hpp"
@@ -22,6 +23,16 @@
 #include "client/Hud.hpp"
 #include "client/SpriteRenderer.hpp"
 #include "client/client.hpp"
+
+// down: the stick must be pushed far down, so running with it a bit down does not drop the player
+constexpr float STICK_DOWN_DEADZONE = 60.f;
+
+// player left: how long "P2 left the game" stays on screen, in seconds
+constexpr float LEFT_MESSAGE_TIME = 3.f;
+
+// shield: blue tint of the skin, and color of the rectangle without sprites
+const sf::Color SHIELD_TINT(110, 170, 255);
+const sf::Color SHIELD_COLOR(0, 120, 255);
 
 // one color per slot (4 players max)
 const sf::Color SLOT_COLORS[4] = {
@@ -45,11 +56,13 @@ sf::Color slotColor(uint8_t slot, bool colorblind)
     return SLOT_COLORS[slot];
 }
 
-// a light version of the player color, to tint a colored sprite
-sf::Color spriteTint(uint8_t slot, bool colorblind)
+// shield: the character turns blue while he is protected
+sf::Color spriteTint(const EntityInfo &entity)
 {
-    sf::Color color = slotColor(slot, colorblind);
-    return sf::Color((color.r + 255) / 2, (color.g + 255) / 2, (color.b + 255) / 2);
+    if (entity.state == EntityState::SHIELD)
+        return SHIELD_TINT;
+    // white keeps the real colors of the skin
+    return sf::Color::White;
 }
 
 std::string playerName(uint8_t slot)
@@ -128,6 +141,11 @@ uint8_t readController()
     if (stickX > STICK_DEADZONE || padX > STICK_DEADZONE)
         buttons |= Button::RIGHT;
 
+    // down: left stick, from -100 (up) to 100 (down)
+    float stickY = sf::Joystick::getAxisPosition(CONTROLLER_ID, sf::Joystick::Axis::Y);
+    if (stickY > STICK_DOWN_DEADZONE)
+        buttons |= Button::DOWN;
+
     if (sf::Joystick::isButtonPressed(CONTROLLER_ID, PS_CROSS))
         buttons |= Button::JUMP;
     if (sf::Joystick::isButtonPressed(CONTROLLER_ID, PS_SQUARE))
@@ -201,13 +219,19 @@ void drawPlayerName(sf::RenderWindow &window, Hud &hud, const EntityInfo &entity
         {entity.x + entity.width / 2.f, entity.y - 34.f});
 }
 
-void drawEntity(sf::RenderWindow &window, Hud &hud, SpriteRenderer &sprites, const EntityInfo &entity,
-    uint8_t mySlot, bool colorblind)
+void drawEntity(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const EntityInfo &entity,
+    uint8_t mySlot, std::size_t mySkin, bool colorblind)
 {
     bool isPlayer = entity.type == EntityType::PLAYER;
 
+    // skins: our character has the chosen skin, the others the first one
+    // until the server sends the skin of each player
+    std::size_t skin = 0;
+    if (entity.slot == mySlot)
+        skin = mySkin;
+
     // players are drawn with their animation when the sprites are there
-    if (isPlayer && sprites.drawPlayer(window, entity, spriteTint(entity.slot, colorblind))) {
+    if (isPlayer && skins[skin].drawPlayer(window, entity, spriteTint(entity))) {
         if (entity.slot == mySlot)
             drawMarker(window, entity);
         drawPlayerName(window, hud, entity, colorblind);
@@ -223,6 +247,8 @@ void drawEntity(sf::RenderWindow &window, Hud &hud, SpriteRenderer &sprites, con
         shape.setFillColor(sf::Color(255, 220, 0));
     else if (entity.type == EntityType::ROCK)
         shape.setFillColor(sf::Color(130, 90, 50));
+    else if (entity.state == EntityState::SHIELD)
+        shape.setFillColor(SHIELD_COLOR);
     else
         shape.setFillColor(slotColor(entity.slot, colorblind));
 
@@ -237,17 +263,17 @@ void drawEntity(sf::RenderWindow &window, Hud &hud, SpriteRenderer &sprites, con
 }
 
 // the game itself: platforms, players, projectiles
-void drawEntities(sf::RenderWindow &window, Hud &hud, SpriteRenderer &sprites, const Snapshot &snapshot,
-    uint8_t mySlot, bool colorblind)
+void drawEntities(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const Snapshot &snapshot,
+    uint8_t mySlot, std::size_t mySkin, bool colorblind)
 {
     // platforms first so the players are drawn on top of them
     for (const EntityInfo &entity : snapshot.entities) {
         if (entity.type == EntityType::PLATFORM)
-            drawEntity(window, hud, sprites, entity, mySlot, colorblind);
+            drawEntity(window, hud, skins, entity, mySlot, mySkin, colorblind);
     }
     for (const EntityInfo &entity : snapshot.entities) {
         if (entity.type != EntityType::PLATFORM)
-            drawEntity(window, hud, sprites, entity, mySlot, colorblind);
+            drawEntity(window, hud, skins, entity, mySlot, mySkin, colorblind);
     }
 }
 
@@ -267,6 +293,24 @@ void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot
     hud.draw(window, hudPlayers);
 }
 
+// waiting screen: how many players are in the room, the match starts when there are enough
+void drawWaiting(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot)
+{
+    // size of the HUD view, not of the window in pixels
+    sf::Vector2f size = window.getView().getSize();
+    std::size_t count = snapshot.players.size();
+    std::string title = "Waiting for players... (" + std::to_string(count) + "/"
+        + std::to_string(ROOM_MIN_PLAYERS) + ")";
+
+    // enough players: the server starts the countdown once they are all ready
+    if (count >= static_cast<std::size_t>(ROOM_MIN_PLAYERS))
+        title = "Get ready!";
+    // no dark layer: the players still see the arena and their character
+    hud.drawCenteredText(window, title, 48, sf::Color::White, {size.x / 2.f, size.y / 2.f - 40.f});
+    hud.drawCenteredText(window, "P: settings   Escape: quit", 24, sf::Color(180, 180, 180),
+        {size.x / 2.f, size.y / 2.f + 20.f});
+}
+
 // 3, 2, 1 before the fight, the timer if the match has a time limit
 // game over: the end screen while the server shows the results (MATCH_OVER), then a new match starts
 void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, bool colorblind)
@@ -274,6 +318,8 @@ void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, boo
     bool hasTimer = snapshot.timeLeft != smashPacket::NO_TIMER;
     std::string subtitle = "Next match in a few seconds (Escape to quit)";
 
+    if (snapshot.phase == MatchPhase::WAITING)
+        drawWaiting(window, hud, snapshot);
     if (snapshot.phase == MatchPhase::COUNTDOWN && hasTimer)
         hud.drawCountdown(window, snapshot.timeLeft);
     if (snapshot.phase == MatchPhase::FIGHTING && hasTimer)
@@ -287,6 +333,35 @@ void drawPhase(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, boo
             slotColor(snapshot.winner, colorblind));
 }
 
+// player left: a line at the bottom of the screen, in the color of the player who left
+void drawPlayerLeft(sf::RenderWindow &window, Hud &hud, uint8_t slot, bool colorblind)
+{
+    // size of the HUD view, not of the window in pixels
+    sf::Vector2f size = window.getView().getSize();
+
+    hud.drawCenteredText(window, playerName(slot) + " left the game", 28, slotColor(slot, colorblind),
+        {size.x / 2.f, size.y - 100.f});
+}
+
+// port given on the command line: false if it is not a number between 1 and 65535
+bool parsePort(const std::string &text, unsigned short &port)
+{
+    std::size_t end = 0;
+    int value = 0;
+
+    // std::stoi throws if the text is not a number or is too big for an int
+    try {
+        value = std::stoi(text, &end);
+    } catch (const std::exception &) {
+        return false;
+    }
+    // "42abc": stoi stops at the letters, the whole text must be read
+    if (end != text.size() || value < 1 || value > 65535)
+        return false;
+    port = static_cast<unsigned short>(value);
+    return true;
+}
+
 int main(int ac, char **av)
 {
     // usage: ./r-type_client [host] [port]
@@ -294,8 +369,11 @@ int main(int ac, char **av)
     unsigned short port = DEFAULT_PORT;
     if (ac >= 2)
         host = av[1];
-    if (ac >= 3)
-        port = static_cast<unsigned short>(std::stoi(av[2]));
+    if (ac >= 3 && !parsePort(av[2], port)) {
+        std::cerr << "Invalid port: " << av[2] << " (1 to 65535)" << std::endl;
+        std::cerr << "Usage: " << av[0] << " [host] [port]" << std::endl;
+        return 1;
+    }
 
     engine::net::NetworkClient network;
     if (!network.connect(host, port))
@@ -311,10 +389,12 @@ int main(int ac, char **av)
     Controls controls;
     CharacterSelect selector;
 
-    // without sprites, the players are drawn as rectangles
-    SpriteRenderer sprites;
-    if (!sprites.load("assets/sprites/hero_knight"))
-        std::cerr << "No player sprites found, rectangles are used" << std::endl;
+    // skins: the animations of every character, a rectangle for the ones that are missing
+    SkinSprites skins;
+    for (std::size_t i = 0; i < SKIN_COUNT; i++) {
+        if (!skins[i].load(SKINS[i].folder))
+            std::cerr << "No sprites found in " << SKINS[i].folder << ", rectangles are used" << std::endl;
+    }
 
     // sound: the missing files are just not played
     Audio audio;
@@ -337,6 +417,10 @@ int main(int ac, char **av)
 
     sf::Clock retryClock;
     sf::Clock readyClock;
+
+    // player left: the slot of the last player who left, and since when
+    std::optional<uint8_t> leftSlot;
+    sf::Clock leftClock;
 
     while (window.isOpen()) {
         // settings: the menu can be opened on the selection screen and in game
@@ -394,6 +478,10 @@ int main(int ac, char **av)
                     connection = ConnectionState::CONNECTED;
                 } else if (opcode == OpCode::CONNECT_REJECT) {
                     connection = ConnectionState::REJECTED;
+                } else if (opcode == OpCode::PLAYER_LEFT) {
+                    // player left: the server sends the slot of the player who quit or crashed
+                    leftSlot = packet.decodeData<uint8_t>();
+                    leftClock.restart();
                 } else if (opcode == OpCode::SNAPSHOT) {
                     // packet numbering: a late or duplicated snapshot is older than the one on screen
                     if (!snapshot || isNewer(sequence, snapshotSequence)) {
@@ -445,13 +533,13 @@ int main(int ac, char **av)
         // the game with its own view
         if (connection == ConnectionState::CONNECTED && snapshot) {
             window.setView(gameView(window.getSize()));
-            drawEntities(window, hud, sprites, *snapshot, mySlot, colorblind);
+            drawEntities(window, hud, skins, *snapshot, mySlot, selector.getSelected(), colorblind);
         }
 
         // then the HUD over it, with the view of the whole window
         window.setView(hudView(window.getSize()));
         if (connection == ConnectionState::CHOOSING) {
-            selector.draw(window, hud, sprites);
+            selector.draw(window, hud, skins);
             // settings: the key menu over the selection screen
             if (paused)
                 controls.draw(window, hud, "Settings");
@@ -463,6 +551,9 @@ int main(int ac, char **av)
         } else if (snapshot) {
             drawPlayersHud(window, hud, *snapshot, colorblind);
             drawPhase(window, hud, *snapshot, colorblind);
+            // player left: the message disappears after a few seconds
+            if (leftSlot && leftClock.getElapsedTime().asSeconds() < LEFT_MESSAGE_TIME)
+                drawPlayerLeft(window, hud, *leftSlot, colorblind);
             if (paused)
                 controls.draw(window, hud, "Paused");
         } else {
