@@ -24,6 +24,10 @@ void SmashServer::spawnStage()
     _registry.add_component(platform, component::position{PLATFORM_POS});
     _registry.add_component(platform, component::collider{PLATFORM_SIZE, vec2{}});
     _registry.add_component(platform, component::one_way{});
+
+    entity_t arena = _registry.spawn_entity();
+
+    _registry.add_component(arena, component::arena_bounds{ARENA_MIN, ARENA_MAX});
 }
 
 // The player's character, with everything the physics systems need to move it
@@ -41,6 +45,7 @@ std::size_t SmashServer::spawnCharacter(uint8_t slot)
     _registry.add_component(character, component::move_stats{});
     _registry.add_component(character, component::state{});
     _registry.add_component(character, component::lives{startLives()});
+    _registry.add_component(character, component::spawn_point{spawnPoint(slot)});
     _registry.add_component(character, component::damage{});
     return character;
 }
@@ -83,16 +88,25 @@ void SmashServer::applyInputs()
     }
 }
 
-// A player who falls off the stage loses a life (or a point), then the match rules decide what is next
-void SmashServer::respawnFallenPlayers()
+// ko_system (game_systems) runs with the other systems: it takes a life from a character that left
+// arena_bounds. The lives before and after the systems tell the server which players it knocked out.
+void SmashServer::rememberLives()
 {
-    auto &positions = _registry.get_components<component::position>();
+    auto &lives = _registry.get_components<component::lives>();
+
+    for (auto &entry : _players)
+        entry.second.livesBeforeStep = lives[entry.second.entity]->lives;
+}
+
+void SmashServer::applyKnockOuts()
+{
+    auto &lives = _registry.get_components<component::lives>();
 
     for (auto &entry : _players) {
         Player &player = entry.second;
 
-        if (!player.eliminated && positions[player.entity]->p.y > FALL_LIMIT)
-            onFall(player);
+        if (lives[player.entity]->lives < player.livesBeforeStep)
+            onKnockOut(player);
     }
 }
 
@@ -104,14 +118,16 @@ void SmashServer::placeAtSpawn(Player &player)
     endAttack(player);
     player.stateTimer = 0.F;
     player.lastHitBy = smashPacket::NO_SLOT;
-    _registry.add_component(character, component::position{spawnPoint(player.slot)});
+    _registry.add_component(character,
+        component::position{_registry.get_components<component::spawn_point>()[player.entity]->p});
     _registry.add_component(character, component::velocity{});
     _registry.add_component(character, component::collider{PLAYER_SIZE, vec2{}}); // back if it was removed
     _registry.get_components<component::damage>()[player.entity]->percentage = 0.F;
     _registry.get_components<component::state>()[player.entity]->state = component::player_state::IDLE;
 }
 
-// Out of lives: no body and no velocity, so the physics, the hits and the snapshot skip its character
+// Out of lives (ko_system gave it the eliminated marker): no body and no velocity, so the physics,
+// the hits and the snapshot skip its character
 void SmashServer::removeFromArena(Player &player)
 {
     entity_t character = registry::entity_from_index(player.entity);

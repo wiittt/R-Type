@@ -99,11 +99,12 @@ void SmashServer::sendSnapshot()
         smashPacket::PlayerInfo info;
 
         info.slot = player.slot;
-        info.lives = static_cast<uint8_t>(lives[player.entity]->lives);
+        // timer mode: lives are unlimited, sent as 0 so the HUD shows none
+        info.lives = _rules.end == match_end::LIVES ? static_cast<uint8_t>(lives[player.entity]->lives) : 0;
         info.damage = static_cast<uint16_t>(damages[player.entity]->percentage);
         snapshot.players.push_back(info);
 
-        if (player.eliminated)
+        if (isEliminated(player))
             continue; // still on the HUD, no longer in the arena
         const component::collider &body = *colliders[player.entity];
         smashPacket::EntityInfo character = makeEntityInfo(player.entity, smashPacket::EntityType::PLAYER,
