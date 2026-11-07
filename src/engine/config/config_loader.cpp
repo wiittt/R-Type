@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
 #include <stdexcept>
 #include <string>
@@ -34,30 +35,94 @@ namespace {
         }
     }
 
+    //? Section : doit être un objet, et ne contenir que les champs autorisés.
+    void check_section(json const &section, std::string const &name,
+        std::initializer_list<std::string_view> allowed)
+    {
+        if (!section.is_object()) {
+            throw std::runtime_error(name + " config must be an object");
+        }
+        for (auto const &entry : section.items()) {
+            if (std::ranges::find(allowed, std::string_view(entry.key())) == allowed.end()) {
+                throw std::runtime_error("unknown " + name + " field: " + entry.key());
+            }
+        }
+    }
+
+    //? Remplit une section et préfixe toute erreur par son nom.
+    template <typename Fn>
+    void parse_section(std::string const &name, json const &section, Fn &&fill)
+    {
+        try {
+            fill(section);
+        } catch (std::runtime_error const &e) {
+            throw std::runtime_error("Failed to parse " + name + " config: " + std::string(e.what()));
+        }
+    }
+
     auto physics_from_json(json const &section) -> physics_config
     {
         physics_config cfg;
 
-        try {
-            if (!section.is_object()) {
-                throw std::runtime_error("physics config must be an object");
-            }
-            for (auto const &entry : section.items()) {
-                if (entry.key() != "gravity" && entry.key() != "max_fall_speed") {
-                    throw std::runtime_error("unknown physics field: " + entry.key());
-                }
-            }
-            read_float(section, "gravity", cfg.gravity);
+        parse_section("physics", section, [&cfg](json const &sec) -> void {
+            check_section(sec, "physics", {"gravity", "max_fall_speed"});
+            read_float(sec, "gravity", cfg.gravity);
             if (cfg.gravity < 0.F) {
                 throw std::runtime_error("gravity must be >= 0");
             }
-            read_float(section, "max_fall_speed", cfg.max_fall_speed);
+            read_float(sec, "max_fall_speed", cfg.max_fall_speed);
             if (cfg.max_fall_speed <= 0.F) {
                 throw std::runtime_error("max_fall_speed must be > 0");
             }
-        } catch (std::runtime_error const &e) {
-            throw std::runtime_error("Failed to parse physics config: " + std::string(e.what()));
-        }
+        });
+        return cfg;
+    }
+
+    auto camera_from_json(json const &section) -> engine::camera_config
+    {
+        engine::camera_config cfg;
+
+        parse_section("camera", section, [&cfg](json const &sec) -> void {
+            check_section(sec, "camera",
+                {"margin", "min_width", "max_width", "aspect", "follow_speed"});
+            read_float(sec, "margin", cfg.margin);
+            read_float(sec, "min_width", cfg.min_width);
+            read_float(sec, "max_width", cfg.max_width);
+            read_float(sec, "aspect", cfg.aspect);
+            read_float(sec, "follow_speed", cfg.follow_speed);
+            if (cfg.margin < 0.F) {
+                throw std::runtime_error("margin must be >= 0");
+            }
+            if (cfg.min_width <= 0.F) {
+                throw std::runtime_error("min_width must be > 0");
+            }
+            if (cfg.max_width < cfg.min_width) {
+                throw std::runtime_error("max_width must be >= min_width");
+            }
+            if (cfg.aspect <= 0.F) {
+                throw std::runtime_error("aspect must be > 0");
+            }
+            if (cfg.follow_speed <= 0.F) {
+                throw std::runtime_error("follow_speed must be > 0");
+            }
+        });
+        return cfg;
+    }
+
+    auto input_bindings_from_json(json const &section) -> input_bindings_config
+    {
+        input_bindings_config cfg;
+
+        parse_section("input_bindings", section, [&cfg](json const &sec) -> void {
+            check_section(sec, "input_bindings",
+                {"left", "right", "down", "jump", "attack", "special", "shield"});
+            for (auto const &entry : sec.items()) {
+                if (!entry.value().is_string() || entry.value().get<std::string>().empty()) {
+                    throw std::runtime_error(entry.key() + " must be a non-empty string");
+                }
+                cfg.keys[entry.key()] = entry.value().get<std::string>();
+            }
+        });
         return cfg;
     }
 
@@ -70,8 +135,10 @@ namespace {
 
     //? Une ligne par section : son nom dans le JSON, et comment remplir engine_config.
     //? Ajouter une config = une fonction xxx_from_json + une ligne ici.
-    constexpr std::array<section_entry, 1> SECTIONS{{
+    constexpr std::array<section_entry, 3> SECTIONS{{
         {.name="physics", .parse=[](json const &section, engine_config &cfg) -> void { cfg.physics = physics_from_json(section); }},
+        {.name="camera", .parse=[](json const &section, engine_config &cfg) -> void { cfg.camera = camera_from_json(section); }},
+        {.name="input_bindings", .parse=[](json const &section, engine_config &cfg) -> void { cfg.input_bindings = input_bindings_from_json(section); }},
     }};
 }
 

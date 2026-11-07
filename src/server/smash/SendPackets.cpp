@@ -89,6 +89,9 @@ void SmashServer::sendSnapshot()
     smashPacket::Snapshot snapshot;
 
     snapshot.phase = _phase;
+    snapshot.round = _round;
+    snapshot.winner = _winner;
+    snapshot.timeLeft = timeLeft();
     for (const auto &entry : _players) {
         const Player &player = entry.second;
         smashPacket::PlayerInfo info;
@@ -98,6 +101,8 @@ void SmashServer::sendSnapshot()
         info.damage = static_cast<uint16_t>(damages[player.entity]->percentage);
         snapshot.players.push_back(info);
 
+        if (player.eliminated)
+            continue; // still on the HUD, no longer in the arena
         const component::collider &body = *colliders[player.entity];
         smashPacket::EntityInfo character = makeEntityInfo(player.entity, smashPacket::EntityType::PLAYER,
             positions[player.entity]->p + body.offset, body.size);

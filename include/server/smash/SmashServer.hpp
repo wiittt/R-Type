@@ -17,6 +17,7 @@
 #include "engine/ecs/registry.hpp"
 #include "engine/math/vec2.hpp"
 #include "engine/network/NetworkServer.hpp"
+#include "game/rules.hpp"
 #include "protocol/Protocol.hpp"
 #include "server/smash/Player.hpp"
 
@@ -31,6 +32,11 @@ class SmashServer {
         static constexpr vec2 PLAYER_SIZE{50.F, 80.F};
         static constexpr float SPAWN_Y = 300.F;
         static constexpr float FALL_LIMIT = 1000.F; // below that the player goes back to its spawn point
+
+        // Match: WAITING -> COUNTDOWN -> FIGHTING -> MATCH_OVER -> WAITING
+        static constexpr std::size_t MIN_PLAYERS = 2; // all of them ready to start a match
+        static constexpr float COUNTDOWN_TIME = 3.F;  // s without control before the fight
+        static constexpr float RESULTS_TIME = 5.F;    // s on the winner before going back to WAITING
 
         // Basic attack: a box in front of the character
         static constexpr vec2 ATTACK_SIZE{40.F, 30.F};
@@ -54,6 +60,9 @@ class SmashServer {
 
         // roomQueue: packets the RoomManager gives to this room. Answers go out through network.
         SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network);
+
+        // Rules of the rooms created from now on: main sets them once, before the first room
+        static void setRules(const game_rules &rules);
 
         void run();
         void stop();
@@ -83,18 +92,37 @@ class SmashServer {
         static vec2 spawnPoint(uint8_t slot);
         void applyInputs();
         void respawnFallenPlayers();
+        void placeAtSpawn(Player &player);
+        void removeFromArena(Player &player);
 
         // Basic attack and hits (HandleAttack.cpp)
         void startAttack(Player &player);
         void endAttack(Player &player);
         void updateCombat(float dt);
         void applyHits(Player &attacker);
-        void hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft);
+        void hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft, uint8_t attackerSlot);
 
         // Special attack (HandleSpecialAttack.cpp)
         void startSpecial(Player &player);
         void updateProjectiles();
         void removeProjectiles(std::size_t ownerEntity);
+
+        // Match rules: phases, lives or timer, winner (HandleMatch.cpp)
+        void updateMatch(float elapsed);
+        bool everyoneReady() const;
+        void startCountdown();
+        void startFight();
+        bool isMatchOver() const;
+        void endMatch();
+        void backToWaiting();
+        void resetPlayers();
+        void onFall(Player &player);
+        uint8_t findWinner() const; // NO_SLOT: draw
+        int startLives() const;
+        bool canPlay(const Player &player) const;
+        uint16_t timeLeft() const;
+
+        static game_rules s_rules; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): written by main only
 
         registry _registry; // only used by the game thread
 
@@ -103,6 +131,11 @@ class SmashServer {
         std::unordered_map<int, Player> _players; // key: clientId given by NetworkServer
         std::atomic<smashPacket::MatchPhase> _phase{smashPacket::MatchPhase::WAITING}; // read by the RoomManager
         std::atomic<bool> _running{true};
+
+        const game_rules _rules; // copied from s_rules: a room keeps its rules until it closes
+        float _phaseTimer = 0.F; // s left in COUNTDOWN, FIGHTING (timer mode) or MATCH_OVER
+        uint8_t _round = 0;
+        uint8_t _winner = smashPacket::NO_SLOT;
 };
 
 #endif /* !SMASHSERVER_HPP_ */

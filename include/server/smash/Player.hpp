@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <optional>
 #include <vector>
+#include "protocol/Protocol.hpp"
 
 // A connected client
 struct Player {
@@ -28,6 +29,12 @@ struct Player {
     std::vector<std::size_t> attackHits; // characters it already hit
     float stateTimer = 0.F; // s left in ATTACK, SPECIAL_ATTACK or HIT before going back to IDLE
     std::chrono::steady_clock::time_point lastSeen = std::chrono::steady_clock::now();
+
+    // Match (HandleMatch.cpp)
+    bool eliminated = false; // no life left: out of the arena until the next match
+    uint8_t lastHitBy = smashPacket::NO_SLOT; // slot credited with the KO if it falls
+    int kos = 0;   // timer mode: players it knocked out
+    int falls = 0; // timer mode: times it fell
 };
 
 #endif /* !PLAYER_HPP_ */

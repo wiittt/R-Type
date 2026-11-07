@@ -7,15 +7,27 @@
 
 #include "server/smash/SmashServer.hpp"
 #include "engine/ecs/systems.hpp"
+#include "engine/physics/physics_config.hpp"
 #include "game/game_systems.hpp"
 #include "engine/ecs/timer.hpp"
 
+game_rules SmashServer::s_rules{}; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): written by main only
+
 SmashServer::SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network)
-    : _roomQueue(roomQueue), _network(network)
+    : _roomQueue(roomQueue), _network(network), _rules(s_rules)
 {
+    physics_config physics;
+
+    physics.gravity = _rules.gravity;
+    _registry.set_resource<physics_config>(physics); // before the systems: they keep it
     register_components(_registry);
     register_physics_systems(_registry);
     spawnStage();
+}
+
+void SmashServer::setRules(const game_rules &rules)
+{
+    s_rules = rules;
 }
 
 // Game loop
@@ -29,12 +41,15 @@ void SmashServer::run()
         checkTimeouts();
         int steps = timer.advance();
         if (steps > 0) {
+            float dt = static_cast<float>(timer.dt());
+
             applyInputs();
             for (int step = 0; step < steps; ++step) {
-                _registry.run_systems(static_cast<float>(timer.dt()));
-                updateCombat(static_cast<float>(timer.dt()));
+                _registry.run_systems(dt);
+                updateCombat(dt);
             }
             respawnFallenPlayers();
+            updateMatch(dt * static_cast<float>(steps));
             sendSnapshot();
         }
         _network.sendPendingPackets();
