@@ -13,6 +13,11 @@
 
 namespace engine {
 
+    namespace {
+        constexpr double MS_PER_SECOND = 1000.;
+        constexpr std::size_t REPORT_LINE_SIZE = 160;
+    }
+
     metrics::metrics(std::size_t window) : m_window(std::max<std::size_t>(window, 1)) {}
 
     void metrics::record(std::string const &name, double seconds)
@@ -62,12 +67,12 @@ namespace engine {
     auto metrics::report() const -> std::string
     {
         std::string out;
-        std::array<char, 160> line{};
+        std::array<char, REPORT_LINE_SIZE> line{};
 
         for (auto const &entry : m_series) {
-            sample_stats const st = stats(entry.first);
+            sample_stats const sts = stats(entry.first);
             std::snprintf(line.data(), line.size(), "%s: avg %.3f ms, min %.3f, max %.3f (%zu)\n",
-                entry.first.c_str(), st.average * 1000., st.min * 1000., st.max * 1000., st.count);
+                entry.first.c_str(), sts.average * MS_PER_SECOND, sts.min * MS_PER_SECOND, sts.max * MS_PER_SECOND, sts.count);
             out += line.data();
         }
         return out;

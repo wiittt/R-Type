@@ -17,6 +17,8 @@
 
     namespace engine {
 
+        constexpr std::size_t DEFAULT_METRICS_WINDOW = 120; // échantillons gardés par série
+
         //? Statistiques d'une série sur la fenêtre glissante. Durées en SECONDES.
         struct sample_stats {
             double last = 0.;
@@ -30,7 +32,7 @@
         //? une instance par thread (par room côté serveur), jamais partagée.
         class metrics {
             public:
-                explicit metrics(std::size_t window = 120);
+                explicit metrics(std::size_t window = DEFAULT_METRICS_WINDOW);
 
                 void record(std::string const &name, double seconds);
                 [[nodiscard]] auto stats(std::string const &name) const -> sample_stats;
