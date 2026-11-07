@@ -54,6 +54,7 @@ namespace Button {
     constexpr uint8_t ATTACK = 1 << 3;
     constexpr uint8_t SPECIAL = 1 << 4;
     constexpr uint8_t SHIELD = 1 << 5;
+    constexpr uint8_t DOWN = 1 << 6;    // on a one-way platform: drop through it
 }
 
 enum class MatchPhase : uint8_t { WAITING, COUNTDOWN, FIGHTING, ROUND_OVER, MATCH_OVER };

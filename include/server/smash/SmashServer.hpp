@@ -31,6 +31,10 @@ class SmashServer {
         static constexpr vec2 STAGE_POS{240.F, 560.F};
         static constexpr vec2 STAGE_SIZE{800.F, 60.F};
         static constexpr vec2 PLAYER_SIZE{50.F, 80.F};
+        // One-way platform in the middle, above the stage: jump through it from below, DOWN to drop.
+        // 150 px above the stage: a jump goes about 200 px up (jump speed² / 2 gravity)
+        static constexpr vec2 PLATFORM_POS{490.F, 410.F};
+        static constexpr vec2 PLATFORM_SIZE{300.F, 20.F};
         static constexpr float SPAWN_Y = 300.F;
         static constexpr float FALL_LIMIT = 1000.F; // below that the player goes back to its spawn point
 
