@@ -14,6 +14,8 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
+#include <cstdint>
 #include "nlohmann/json.hpp"
 #include "engine/config/config_loader.hpp"
 
@@ -126,6 +128,46 @@ namespace {
         return cfg;
     }
 
+    //? Entrée de texture : { "name": ..., "id": ..., "path": ... }
+    auto asset_entry_from_json(json const &item) -> engine::asset_entry
+    {
+        check_section(item, "asset", {"name", "id", "path"});
+        for (auto const *key : {"name", "id", "path"}) {
+            if (!item.contains(key)) {
+                throw std::runtime_error(std::string("asset is missing ") + key);
+            }
+        }
+        if (!item.at("name").is_string() || !item.at("path").is_string()) {
+            throw std::runtime_error("asset name and path must be strings");
+        }
+        if (!item.at("id").is_number_unsigned()) {
+            throw std::runtime_error("asset id must be a positive integer");
+        }
+        return {item.at("name").get<std::string>(), item.at("id").get<std::uint32_t>(),
+            item.at("path").get<std::string>()};
+    }
+
+    auto assets_from_json(json const &section) -> engine::asset_table
+    {
+        std::vector<engine::asset_entry> entries;
+        engine::asset_table table;
+
+        parse_section("assets", section, [&entries, &table](json const &sec) -> void {
+            check_section(sec, "assets", {"textures"});
+            if (!sec.contains("textures")) {
+                return;
+            }
+            if (!sec.at("textures").is_array()) {
+                throw std::runtime_error("textures must be an array");
+            }
+            for (auto const &item : sec.at("textures")) {
+                entries.push_back(asset_entry_from_json(item));
+            }
+            table = engine::asset_table(std::move(entries)); // lève si doublon ou id 0
+        });
+        return table;
+    }
+
     using section_parser = void (*)(json const &section, engine_config &cfg);
 
     struct section_entry {
@@ -135,10 +177,11 @@ namespace {
 
     //? Une ligne par section : son nom dans le JSON, et comment remplir engine_config.
     //? Ajouter une config = une fonction xxx_from_json + une ligne ici.
-    constexpr std::array<section_entry, 3> SECTIONS{{
+    constexpr std::array<section_entry, 4> SECTIONS{{
         {.name="physics", .parse=[](json const &section, engine_config &cfg) -> void { cfg.physics = physics_from_json(section); }},
         {.name="camera", .parse=[](json const &section, engine_config &cfg) -> void { cfg.camera = camera_from_json(section); }},
         {.name="input_bindings", .parse=[](json const &section, engine_config &cfg) -> void { cfg.input_bindings = input_bindings_from_json(section); }},
+        {.name="assets", .parse=[](json const &section, engine_config &cfg) -> void { cfg.assets = assets_from_json(section); }},
     }};
 }
 

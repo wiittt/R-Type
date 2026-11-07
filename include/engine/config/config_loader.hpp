@@ -8,6 +8,7 @@
 #ifndef CONFIG_LOADER_HPP_
     #define CONFIG_LOADER_HPP_
 
+    #include "engine/assets/asset_table.hpp"
     #include "engine/physics/physics_config.hpp"
     #include "engine/render/camera.hpp"
     #include <map>
@@ -24,6 +25,7 @@ struct engine_config {
     physics_config physics;
     engine::camera_config camera;
     input_bindings_config input_bindings;
+    engine::asset_table assets;
 };
 
 class config_loader {
