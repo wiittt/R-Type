@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <iostream>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "client/Audio.hpp"
@@ -326,6 +327,25 @@ void drawPlayerLeft(sf::RenderWindow &window, Hud &hud, uint8_t slot, bool color
         {size.x / 2.f, size.y - 100.f});
 }
 
+// port given on the command line: false if it is not a number between 1 and 65535
+bool parsePort(const std::string &text, unsigned short &port)
+{
+    std::size_t end = 0;
+    int value = 0;
+
+    // std::stoi throws if the text is not a number or is too big for an int
+    try {
+        value = std::stoi(text, &end);
+    } catch (const std::exception &) {
+        return false;
+    }
+    // "42abc": stoi stops at the letters, the whole text must be read
+    if (end != text.size() || value < 1 || value > 65535)
+        return false;
+    port = static_cast<unsigned short>(value);
+    return true;
+}
+
 int main(int ac, char **av)
 {
     // usage: ./r-type_client [host] [port]
@@ -333,8 +353,11 @@ int main(int ac, char **av)
     unsigned short port = DEFAULT_PORT;
     if (ac >= 2)
         host = av[1];
-    if (ac >= 3)
-        port = static_cast<unsigned short>(std::stoi(av[2]));
+    if (ac >= 3 && !parsePort(av[2], port)) {
+        std::cerr << "Invalid port: " << av[2] << " (1 to 65535)" << std::endl;
+        std::cerr << "Usage: " << av[0] << " [host] [port]" << std::endl;
+        return 1;
+    }
 
     engine::net::NetworkClient network;
     if (!network.connect(host, port))
