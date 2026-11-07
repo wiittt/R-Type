@@ -47,6 +47,7 @@ void SmashServer::run()
             for (int step = 0; step < steps; ++step) {
                 _registry.run_systems(dt);
                 updateCombat(dt);
+                updateRocks(dt);
             }
             respawnFallenPlayers();
             updateMatch(dt * static_cast<float>(steps));

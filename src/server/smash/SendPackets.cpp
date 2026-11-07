@@ -86,6 +86,7 @@ void SmashServer::sendSnapshot()
     const auto &solids = world.get_components<component::solid>();
     const auto &hitBoxes = world.get_components<component::hit_box>();
     const auto &owners = world.get_components<component::owner>();
+    const auto &scales = world.get_components<component::gravity_scale>();
     smashPacket::Snapshot snapshot;
 
     snapshot.phase = _phase;
@@ -121,6 +122,8 @@ void SmashServer::sendSnapshot()
         projectile.facingLeft = vel.v.x < 0.F ? 1 : 0;
         snapshot.entities.push_back(projectile);
     }
+    for (auto &&[id, pos, box, scale] : indexed_zipper(positions, hitBoxes, scales))
+        snapshot.entities.push_back(makeEntityInfo(id, smashPacket::EntityType::ROCK, pos.p + box.offset, box.size));
 
     engine::net::Packet packet;
     packet.encodeAndPushData(smashPacket::OpCode::SNAPSHOT);

@@ -71,6 +71,7 @@ void SmashServer::startCountdown()
 void SmashServer::startFight()
 {
     _phaseTimer = _rules.time_limit; // only counts down in timer mode
+    _rockTimer = ROCK_INTERVAL;
     _phase = smashPacket::MatchPhase::FIGHTING;
 }
 
@@ -88,6 +89,7 @@ bool SmashServer::isMatchOver() const
 void SmashServer::endMatch()
 {
     _winner = findWinner();
+    removeRocks();
     _phaseTimer = RESULTS_TIME;
     _phase = smashPacket::MatchPhase::MATCH_OVER;
     if (_winner == smashPacket::NO_SLOT)

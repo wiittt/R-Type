@@ -40,7 +40,7 @@ void SmashServer::updateProjectiles()
     auto &owners = _registry.get_components<component::owner>();
     std::vector<std::size_t> projectiles;
 
-    for (auto &&[id, box, vel] : indexed_zipper(hitBoxes, velocities))
+    for (auto &&[id, box, vel, from] : indexed_zipper(hitBoxes, velocities, owners))
         projectiles.push_back(id);
     for (std::size_t id : projectiles) {
         const std::vector<std::size_t> &victims = touches[id]->victims;
