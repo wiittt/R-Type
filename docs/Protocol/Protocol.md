@@ -474,7 +474,7 @@ Example: the player in slot 1 knocked out by slot 0 with 2 lives left gives `40 
 
 ### Buttons
 
-`buttons` in PLAYER_INPUT. A bit is 1 while the button is held down. Bits 6 and 7 MUST be 0.
+`buttons` in PLAYER_INPUT. A bit is 1 while the button is held down. Bit 7 MUST be 0.
 
 | Bit | Value | Button | Default key |
 |---|---|---|---|
@@ -484,6 +484,7 @@ Example: the player in slot 1 knocked out by slot 0 with 2 lives left gives `40 
 | 3 | `0x08` | ATTACK (melee) | X |
 | 4 | `0x10` | SPECIAL (ranged) | C |
 | 5 | `0x20` | SHIELD | V |
+| 6 | `0x40` | DOWN (drop through a one-way platform) | |
 
 These are the keys of our client. Keys are chosen by the client and are not part of the protocol.
 
@@ -502,7 +503,7 @@ These are the keys of our client. Keys are chosen by the client and are not part
 | Value | Name | |
 |---|---|---|
 | 0 | PLAYER | A character. `slot` is its player |
-| 1 | PLATFORM | Solid ground |
+| 1 | PLATFORM | Ground. The stage is solid. The smaller platform in the middle is one-way: characters jump through it from below, land on it from above, and drop through it with DOWN. Projectiles fly through it, rocks break on it |
 | 2 | PROJECTILE | A ranged attack. `slot` is the player who shot it |
 | 3 | ROCK | A falling rock (arena event). `slot` is `0xFF`. See [Match](#match) |
 
