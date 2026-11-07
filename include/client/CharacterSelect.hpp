@@ -17,18 +17,19 @@
 // number of characters to choose from
 inline constexpr std::size_t SKIN_COUNT = 4;
 
-// one character: its name and the folder of its animations
+// one character: its name and its name in the asset table of the config
+// the folder of its animations is the "path" of this asset in config/engine.json
 struct Skin {
     const char *name;
-    const char *folder;
+    const char *asset;
 };
 
 // every character of the game, in the order of the selection screen
 inline constexpr std::array<Skin, SKIN_COUNT> SKINS = {{
-    {"Knight", "assets/sprites/perso_1"},
-    {"Fighter", "assets/sprites/perso_2"},
-    {"Warrior", "assets/sprites/perso_3"},
-    {"Rogue", "assets/sprites/perso_4"},
+    {"Knight", "skin_knight"},
+    {"Fighter", "skin_fighter"},
+    {"Warrior", "skin_warrior"},
+    {"Rogue", "skin_rogue"},
 }};
 
 // the animations of every character, loaded once at launch

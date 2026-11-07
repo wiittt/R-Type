@@ -23,6 +23,10 @@
 #include "client/Hud.hpp"
 #include "client/SpriteRenderer.hpp"
 #include "client/client.hpp"
+#include "engine/config/config_loader.hpp"
+
+// assets: the config shared with the server, read from the root of the repository
+constexpr const char *CONFIG_PATH = "config/engine.json";
 
 // down: the stick must be pushed far down, so running with it a bit down does not drop the player
 constexpr float STICK_DOWN_DEADZONE = 60.f;
@@ -343,6 +347,33 @@ void drawPlayerLeft(sf::RenderWindow &window, Hud &hud, uint8_t slot, bool color
         {size.x / 2.f, size.y - 100.f});
 }
 
+// assets: the config of the game, the default one if the file is missing or broken
+engine_config loadConfig()
+{
+    try {
+        return config_loader::load_config(CONFIG_PATH);
+    } catch (const std::exception &error) {
+        std::cerr << error.what() << ", default config used" << std::endl;
+    }
+    return engine_config{};
+}
+
+// assets: the folder of each skin comes from the asset table of the config
+// a skin missing from the table or from the disk is drawn as a rectangle
+void loadSkins(SkinSprites &skins, const engine::asset_table &assets)
+{
+    for (std::size_t i = 0; i < SKIN_COUNT; i++) {
+        const engine::asset_entry *entry = assets.find(assets.id_of(SKINS[i].asset));
+
+        if (entry == nullptr) {
+            std::cerr << "No asset " << SKINS[i].asset << " in " << CONFIG_PATH << ", rectangles are used" << std::endl;
+            continue;
+        }
+        if (!skins[i].load(entry->path))
+            std::cerr << "No sprites found in " << entry->path << ", rectangles are used" << std::endl;
+    }
+}
+
 // port given on the command line: false if it is not a number between 1 and 65535
 bool parsePort(const std::string &text, unsigned short &port)
 {
@@ -389,12 +420,12 @@ int main(int ac, char **av)
     Controls controls;
     CharacterSelect selector;
 
+    // assets: the textures listed in the config, the same table as the server
+    engine_config config = loadConfig();
+
     // skins: the animations of every character, a rectangle for the ones that are missing
     SkinSprites skins;
-    for (std::size_t i = 0; i < SKIN_COUNT; i++) {
-        if (!skins[i].load(SKINS[i].folder))
-            std::cerr << "No sprites found in " << SKINS[i].folder << ", rectangles are used" << std::endl;
-    }
+    loadSkins(skins, config.assets);
 
     // sound: the missing files are just not played
     Audio audio;
