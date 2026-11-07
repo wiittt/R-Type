@@ -434,6 +434,9 @@ int main(int ac, char **av)
                 // the menu waits for a new key: every key goes to it
                 if (paused && controls.isWaitingForKey())
                     controls.handleKey(key->code);
+                // Escape closes the menu if it is open, else it quits the game
+                else if (key->code == sf::Keyboard::Key::Escape && paused)
+                    paused = false;
                 else if (key->code == sf::Keyboard::Key::Escape)
                     window.close();
                 else if (key->code == sf::Keyboard::Key::P && canOpenMenu)
