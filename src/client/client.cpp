@@ -423,6 +423,9 @@ int main(int ac, char **av)
     // assets: the textures listed in the config, the same table as the server
     engine_config config = loadConfig();
 
+    // config: the keys of config/engine.json replace the default ones, the menu can still change them
+    controls.applyBindings(config.input_bindings.keys);
+
     // skins: the animations of every character, a rectangle for the ones that are missing
     SkinSprites skins;
     loadSkins(skins, config.assets);

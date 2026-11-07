@@ -1,7 +1,7 @@
 {
     "physics": { "gravity": 2000 },
     "camera": { "margin": 150, "follow_speed": 6 },
-    "input_bindings": {},
+    "input_bindings": { "left": "Left", "right": "Right", "jump": "Up", "down": "Down", "attack": "W", "special": "X", "shield": "C" },
     "assets": {
         "textures": [
             { "name": "bababoy", "id": 1, "path": "assets/sprites/bababoy.png" },

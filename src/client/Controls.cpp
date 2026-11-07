@@ -7,11 +7,51 @@
 
 #include "client/Controls.hpp"
 #include <algorithm>
+#include <cctype>
+#include <iostream>
+#include <map>
+#include <optional>
 
 // name of a key as written on the keyboard
 static std::string keyName(sf::Keyboard::Key key)
 {
     return sf::Keyboard::getDescription(sf::Keyboard::delocalize(key)).toAnsiString();
+}
+
+// config: "Left" and "left" are the same name
+static std::string toLower(const std::string &text)
+{
+    std::string lower = text;
+
+    for (char &letter : lower)
+        letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
+    return lower;
+}
+
+// config: the SFML key of a name written in config/engine.json ("Q", "Space", "Left"...)
+// nothing if the name is unknown
+static std::optional<sf::Keyboard::Key> keyFromName(const std::string &name)
+{
+    std::map<std::string, sf::Keyboard::Key> keys = {
+        {"left", sf::Keyboard::Key::Left}, {"right", sf::Keyboard::Key::Right},
+        {"up", sf::Keyboard::Key::Up}, {"down", sf::Keyboard::Key::Down},
+        {"space", sf::Keyboard::Key::Space}, {"enter", sf::Keyboard::Key::Enter},
+        {"tab", sf::Keyboard::Key::Tab}, {"backspace", sf::Keyboard::Key::Backspace},
+        {"lshift", sf::Keyboard::Key::LShift}, {"rshift", sf::Keyboard::Key::RShift},
+        {"lcontrol", sf::Keyboard::Key::LControl}, {"rcontrol", sf::Keyboard::Key::RControl},
+        {"lalt", sf::Keyboard::Key::LAlt}, {"ralt", sf::Keyboard::Key::RAlt},
+    };
+
+    // the letters A to Z and the digits 0 to 9 follow each other in sf::Keyboard::Key
+    for (int i = 0; i < 26; i++)
+        keys[std::string(1, static_cast<char>('a' + i))] = static_cast<sf::Keyboard::Key>(static_cast<int>(sf::Keyboard::Key::A) + i);
+    for (int i = 0; i < 10; i++)
+        keys[std::string(1, static_cast<char>('0' + i))] = static_cast<sf::Keyboard::Key>(static_cast<int>(sf::Keyboard::Key::Num0) + i);
+
+    auto found = keys.find(toLower(name));
+    if (found == keys.end())
+        return std::nullopt;
+    return found->second;
 }
 
 Controls::Controls()
@@ -21,11 +61,30 @@ Controls::Controls()
         {"Left", sf::Keyboard::Key::Left, Button::LEFT},
         {"Right", sf::Keyboard::Key::Right, Button::RIGHT},
         {"Jump", sf::Keyboard::Key::Up, Button::JUMP},
-        {"Attack", sf::Keyboard::Key::X, Button::ATTACK},
-        {"Special", sf::Keyboard::Key::C, Button::SPECIAL},
-        {"Shield", sf::Keyboard::Key::V, Button::SHIELD},
+        {"Attack", sf::Keyboard::Key::W, Button::ATTACK},
+        {"Special", sf::Keyboard::Key::X, Button::SPECIAL},
+        {"Shield", sf::Keyboard::Key::C, Button::SHIELD},
         {"Down", sf::Keyboard::Key::Down, Button::DOWN},
     }};
+}
+
+void Controls::applyBindings(const std::map<std::string, std::string> &keys)
+{
+    for (KeyBinding &binding : _bindings) {
+        // the action in the config has the name of the menu line in lower case ("left", "jump"...)
+        auto found = keys.find(toLower(binding.name));
+        if (found == keys.end())
+            continue;
+
+        // an unknown key name keeps the default key
+        std::optional<sf::Keyboard::Key> key = keyFromName(found->second);
+        if (!key) {
+            std::cerr << "Unknown key " << found->second << " for " << found->first
+                << ", default key used" << std::endl;
+            continue;
+        }
+        binding.key = *key;
+    }
 }
 
 uint8_t Controls::readKeyboard() const
