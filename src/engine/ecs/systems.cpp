@@ -238,7 +238,7 @@ void register_engine_systems(registry &reg)
     reg.add_system<component::position, component::velocity, component::collider,
         component::grounded, component::one_way, component::drop_through>(one_way_platform_system);
     reg.add_system<component::position, component::velocity, component::collider>(position_system);
-    reg.add_system<component::lifetime>(lifetime_system);
-    reg.add_system<component::position, component::hit_box, component::collider,
+        reg.add_system<component::position, component::hit_box, component::collider,
         component::owner, component::touches>(hit_report_system);
+    reg.add_system<component::lifetime>(lifetime_system);
 }

@@ -6,7 +6,7 @@
 */
 
 #ifndef COMPONENTS_HPP_
-    #define COMPONENTS_HPP_
+    #define COMPONENTS_HPP_ 
 
     #pragma once
     #include <cstdint>
