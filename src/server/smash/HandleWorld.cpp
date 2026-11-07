@@ -18,6 +18,12 @@ void SmashServer::spawnStage()
     _registry.add_component(stage, component::position{STAGE_POS});
     _registry.add_component(stage, component::collider{STAGE_SIZE, vec2{}});
     _registry.add_component(stage, component::solid{});
+
+    entity_t platform = _registry.spawn_entity();
+
+    _registry.add_component(platform, component::position{PLATFORM_POS});
+    _registry.add_component(platform, component::collider{PLATFORM_SIZE, vec2{}});
+    _registry.add_component(platform, component::one_way{});
 }
 
 // The player's character, with everything the physics systems need to move it
@@ -29,6 +35,7 @@ std::size_t SmashServer::spawnCharacter(uint8_t slot)
     _registry.add_component(character, component::velocity{});
     _registry.add_component(character, component::collider{PLAYER_SIZE, vec2{}});
     _registry.add_component(character, component::grounded{});
+    _registry.add_component(character, component::drop_through{}); // DOWN on a one-way platform
     _registry.add_component(character, component::gravity_scale{});
     _registry.add_component(character, component::input_actions{});
     _registry.add_component(character, component::move_stats{});
@@ -60,6 +67,7 @@ void SmashServer::applyInputs()
 
         input.left = (buttons & smashPacket::Button::LEFT) != 0;
         input.right = (buttons & smashPacket::Button::RIGHT) != 0;
+        input.down = (buttons & smashPacket::Button::DOWN) != 0;
         input.jump = (buttons & smashPacket::Button::JUMP) != 0;
         input.attack = (buttons & smashPacket::Button::ATTACK) != 0;
         input.special = (buttons & smashPacket::Button::SPECIAL) != 0;

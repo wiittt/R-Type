@@ -31,20 +31,26 @@ void SmashServer::startSpecial(Player &player)
     player.stateTimer = SPECIAL_DURATION;
 }
 
-// Anything with a body stops a projectile: it hits the characters it touches, then it is gone
+// Anything with a body stops a projectile, except one-way platforms: it hits the characters it touches,
+// then it is gone
 void SmashServer::updateProjectiles()
 {
     auto &hitBoxes = _registry.get_components<component::hit_box>();
     auto &velocities = _registry.get_components<component::velocity>();
     auto &touches = _registry.get_components<component::touches>();
     auto &owners = _registry.get_components<component::owner>();
+    auto &oneWays = _registry.get_components<component::one_way>();
     std::vector<std::size_t> projectiles;
 
     for (auto &&[id, box, vel, from] : indexed_zipper(hitBoxes, velocities, owners))
         projectiles.push_back(id);
     for (std::size_t id : projectiles) {
-        const std::vector<std::size_t> &victims = touches[id]->victims;
+        std::vector<std::size_t> victims;
 
+        for (std::size_t touched : touches[id]->victims) {
+            if (touched >= oneWays.size() || !oneWays[touched])
+                victims.push_back(touched);
+        }
         if (victims.empty())
             continue;
         uint8_t shooter = id < owners.size() && owners[id] ? slotOf(owners[id]->id) : smashPacket::NO_SLOT;

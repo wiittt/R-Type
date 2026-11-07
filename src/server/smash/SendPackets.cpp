@@ -84,6 +84,7 @@ void SmashServer::sendSnapshot()
     const auto &lives = world.get_components<component::lives>();
     const auto &damages = world.get_components<component::damage>();
     const auto &solids = world.get_components<component::solid>();
+    const auto &oneWays = world.get_components<component::one_way>();
     const auto &hitBoxes = world.get_components<component::hit_box>();
     const auto &owners = world.get_components<component::owner>();
     const auto &scales = world.get_components<component::gravity_scale>();
@@ -113,6 +114,8 @@ void SmashServer::sendSnapshot()
         snapshot.entities.push_back(character);
     }
     for (auto &&[id, pos, col, solid] : indexed_zipper(positions, colliders, solids))
+        snapshot.entities.push_back(makeEntityInfo(id, smashPacket::EntityType::PLATFORM, pos.p + col.offset, col.size));
+    for (auto &&[id, pos, col, oneWay] : indexed_zipper(positions, colliders, oneWays))
         snapshot.entities.push_back(makeEntityInfo(id, smashPacket::EntityType::PLATFORM, pos.p + col.offset, col.size));
     // a hitbox with a velocity is a projectile, melee hitboxes don't move by themselves
     for (auto &&[id, pos, box, vel, from] : indexed_zipper(positions, hitBoxes, velocities, owners)) {
