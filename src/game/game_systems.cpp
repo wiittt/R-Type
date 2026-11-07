@@ -10,6 +10,7 @@
 #include "engine/ecs/zipper_iterator.hpp"
 #include "engine/physics/aabb.hpp"
 #include "game/game_systems.hpp"
+#include "game/item_systems.hpp"
 
 namespace {
     //? Rapproche 'value' de 'target' d'au plus 'max_delta' (sans dépasser la cible).
@@ -20,6 +21,12 @@ namespace {
         }
         return value + std::copysign(max_delta, target - value);
     }
+
+    //? Valeur de base, multipliée tant que le boost dure.
+    auto boosted(float base, float mult, float left) -> float
+    {
+        return left > 0.F ? base * mult : base;
+    }
 }
 
 void input_system(registry &reg,
@@ -27,7 +34,8 @@ void input_system(registry &reg,
     sparse_array<component::move_stats> const &stats,
     sparse_array<component::state> const &states,
     sparse_array<component::grounded> const &grounds,
-    sparse_array<component::velocity> &velocities)
+    sparse_array<component::velocity> &velocities,
+    sparse_array<component::boost> const &boosts)
 {
     auto const &out = reg.get_components<component::eliminated>();
 
@@ -45,13 +53,19 @@ void input_system(registry &reg,
             continue;
         }
         auto const direction = static_cast<float>(input.right) - static_cast<float>(input.left);
-        bool const launched = std::abs(vel.v.x) > speeds.run_speed;
+        float run_speed = speeds.run_speed;
+        float jump_speed = speeds.jump_speed;
+        if (idx < boosts.size() && boosts[idx]) {
+            run_speed = boosted(run_speed, boosts[idx]->speed_mult, boosts[idx]->speed_left);
+            jump_speed = boosted(jump_speed, boosts[idx]->jump_mult, boosts[idx]->jump_left);
+        }
+        bool const launched = std::abs(vel.v.x) > run_speed;
         bool const gliding = !ground.grounded && direction == 0.F;
         auto const rate = (launched || gliding) ? speeds.drag : speeds.accel;
 
-        vel.v.x = approach(vel.v.x, direction * speeds.run_speed, rate * reg.dt());
+        vel.v.x = approach(vel.v.x, direction * run_speed, rate * reg.dt());
         if (input.jump && ground.grounded) {
-            vel.v.y = -speeds.jump_speed;
+            vel.v.y = -jump_speed;
         }
     }
 }
@@ -63,10 +77,7 @@ void drop_input_system(registry & /*reg*/,
     sparse_array<component::drop_through> &drops)
 {
     for (auto &&[input, status, ground, drop] : zipper(inputs, states, grounds, drops)) {
-        bool const busy = status.state == component::player_state::HIT
-            || status.state == component::player_state::SHIELD;
-
-        if (busy || !input.down || !ground.grounded) {
+        if (status.state == component::player_state::HIT || !input.down || !ground.grounded) {
             continue;
         }
         drop.time_left = component::DEFAULT_DROP_TIME;
@@ -135,17 +146,30 @@ void register_components(registry &reg)
     reg.register_component<component::eliminated>();
     reg.register_component<component::input_actions>();
     reg.register_component<component::move_stats>();
+    reg.register_component<component::item>();
+    reg.register_component<component::boost>();
+    reg.register_component<component::held_item>();
+    reg.register_component<component::bomb>();
 }
 
 void register_physics_systems(registry &reg)
 {
+    if (!reg.has_resource<explosion_log>()) {
+        reg.set_resource<explosion_log>();
+    }
     register_snapshot_system(reg);
+    reg.add_system<component::boost>(boost_system);
+    reg.add_system<component::velocity, component::bomb>(bomb_prepare_system);
     reg.add_system<component::input_actions, component::move_stats, component::state,
-        component::grounded, component::velocity>(input_system);
+        component::grounded, component::velocity, component::boost>(input_system);
     reg.add_system<component::input_actions, component::state, component::grounded,
         component::drop_through>(drop_input_system);
     register_engine_systems(reg);
     reg.add_system<component::position, component::velocity, component::collider, component::lives,
         component::spawn_point, component::arena_bounds, component::damage, component::state,
         component::previous_position>(ko_system);
+    reg.add_system<component::position, component::collider, component::item, component::lives,
+        component::damage, component::boost, component::held_item>(pickup_system);
+    reg.add_system<component::position, component::velocity, component::collider, component::grounded,
+        component::bomb, component::lives>(bomb_system);
 }

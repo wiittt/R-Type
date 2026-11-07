@@ -23,10 +23,10 @@
         sparse_array<component::move_stats> const &,
         sparse_array<component::state> const &,
         sparse_array<component::grounded> const &,
-        sparse_array<component::velocity> &);
+        sparse_array<component::velocity> &,
+        sparse_array<component::boost> const &);
 
     //? "Bas" appuyé en étant au sol : l'entité ignore les plateformes traversables un court instant.
-    //? Rien en HIT ni en SHIELD.
     void drop_input_system(registry &,
         sparse_array<component::input_actions> const &,
         sparse_array<component::state> const &,
@@ -51,8 +51,8 @@
     void register_components(registry &);
 
     //? Enregistre les systèmes dans l'ordre :
-    //? snapshot, input, drop, drop_through, gravité, déplacer-et-résoudre, plateformes, position,
-    //? durée de vie, rapport de touches, KO.
+    //? snapshot, boosts, input, drop, drop_through, gravité, déplacer-et-résoudre, plateformes, position,
+    //? durée de vie, rapport de touches, KO, ramassage des objets.
     //? Les systèmes du jeu (combat...) s'ajoutent APRÈS cet appel.
     void register_physics_systems(registry &);
 
