@@ -1,5 +1,4 @@
 {
-    "gravity": 2000,
     "mode": "lives",
     "lives": 3,
     "time_limit": 180
