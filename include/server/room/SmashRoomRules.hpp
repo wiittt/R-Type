@@ -23,6 +23,7 @@ struct SmashRoomRules {
 
     static constexpr std::size_t MAX_ROOMS = 8; // one thread each
     static constexpr uint8_t MAX_PLAYERS = SmashServer::MAX_PLAYERS;
+    // The only timeout of a client, lobby or room: the room has none, so both never disagree
     static constexpr std::chrono::seconds TIMEOUT{5};
     static constexpr std::chrono::seconds NETWORK_IDLE_TIMEOUT{10};
 
@@ -37,8 +38,6 @@ struct SmashRoomRules {
     static constexpr uint8_t REJECT = static_cast<uint8_t>(smashPacket::OpCode::CONNECT_REJECT);
     static constexpr uint8_t ROOM_JOIN = static_cast<uint8_t>(smashPacket::OpCode::CONNECT_REQUEST);
     static constexpr uint8_t ROOM_LEAVE = static_cast<uint8_t>(smashPacket::OpCode::DISCONNECT);
-
-    static_assert(SmashServer::TIMEOUT < TIMEOUT, "the room must notice a silent player first");
 
     // Nobody joins once the match started
     static bool joinable(const SmashServer &game)

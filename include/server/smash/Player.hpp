@@ -8,7 +8,6 @@
 #ifndef PLAYER_HPP_
 #define PLAYER_HPP_
 
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -28,7 +27,6 @@ struct Player {
     std::optional<std::size_t> attack;  // hitbox entity of the attack in progress
     std::vector<std::size_t> attackHits; // characters it already hit
     float stateTimer = 0.F; // s left in ATTACK, SPECIAL_ATTACK or HIT before going back to IDLE
-    std::chrono::steady_clock::time_point lastSeen = std::chrono::steady_clock::now();
 
     // Match (HandleMatch.cpp)
     bool eliminated = false; // no life left: out of the arena until the next match
