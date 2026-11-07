@@ -24,6 +24,9 @@
 #include "client/SpriteRenderer.hpp"
 #include "client/client.hpp"
 
+// down: the stick must be pushed far down, so running with it a bit down does not drop the player
+constexpr float STICK_DOWN_DEADZONE = 60.f;
+
 // player left: how long "P2 left the game" stays on screen, in seconds
 constexpr float LEFT_MESSAGE_TIME = 3.f;
 
@@ -137,6 +140,11 @@ uint8_t readController()
         buttons |= Button::LEFT;
     if (stickX > STICK_DEADZONE || padX > STICK_DEADZONE)
         buttons |= Button::RIGHT;
+
+    // down: left stick, from -100 (up) to 100 (down)
+    float stickY = sf::Joystick::getAxisPosition(CONTROLLER_ID, sf::Joystick::Axis::Y);
+    if (stickY > STICK_DOWN_DEADZONE)
+        buttons |= Button::DOWN;
 
     if (sf::Joystick::isButtonPressed(CONTROLLER_ID, PS_CROSS))
         buttons |= Button::JUMP;

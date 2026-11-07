@@ -21,7 +21,7 @@ inline constexpr float MENU_LINE_HEIGHT = 42.f;
 inline constexpr float MENU_COLUMN_GAP = 140.f;
 
 // lines of the menu: the keys first, then the options
-inline constexpr std::size_t KEY_COUNT = 6;
+inline constexpr std::size_t KEY_COUNT = 7;
 inline constexpr std::size_t COLORBLIND_LINE = KEY_COUNT;
 inline constexpr std::size_t MUSIC_LINE = KEY_COUNT + 1;
 inline constexpr std::size_t EFFECTS_LINE = KEY_COUNT + 2;
