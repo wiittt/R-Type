@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <random>
 #include <unordered_map>
 #include "components/components.hpp"
 #include "engine/ecs/registry.hpp"
@@ -57,6 +58,15 @@ class SmashServer {
         static constexpr float PROJECTILE_KNOCKBACK = 200.F;      // px/s at 0%
         static constexpr float PROJECTILE_KNOCKBACK_SCALE = 3.F;  // px/s more per % of the target
         static constexpr float SPECIAL_DURATION = 0.35F;          // s in SPECIAL_ATTACK after a shot
+
+        // Arena event: a rock falls on a random spot of the stage every ROCK_INTERVAL while FIGHTING
+        static constexpr vec2 ROCK_SIZE{50.F, 50.F};
+        static constexpr float ROCK_INTERVAL = 4.F;          // s between two rocks
+        static constexpr float ROCK_GRAVITY_SCALE = 0.4F;    // slow enough to be dodged
+        static constexpr float ROCK_LIFETIME = 5.F;          // s, in case it lands on nothing
+        static constexpr float ROCK_DAMAGE = 10.F;           // %
+        static constexpr float ROCK_KNOCKBACK = 300.F;       // px/s at 0%
+        static constexpr float ROCK_KNOCKBACK_SCALE = 5.F;   // px/s more per % of the target
 
         // roomQueue: packets the RoomManager gives to this room. Answers go out through network.
         SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network);
@@ -107,6 +117,11 @@ class SmashServer {
         void updateProjectiles();
         void removeProjectiles(std::size_t ownerEntity);
 
+        // Arena event: falling rocks (HandleRocks.cpp)
+        void updateRocks(float dt);
+        void spawnRock();
+        void removeRocks();
+
         // Match rules: phases, lives or timer, winner (HandleMatch.cpp)
         void updateMatch(float elapsed);
         bool everyoneReady() const;
@@ -136,6 +151,8 @@ class SmashServer {
         float _phaseTimer = 0.F; // s left in COUNTDOWN, FIGHTING (timer mode) or MATCH_OVER
         uint8_t _round = 0;
         uint8_t _winner = smashPacket::NO_SLOT;
+        float _rockTimer = 0.F; // s before the next rock
+        std::mt19937 _random{std::random_device{}()};
 };
 
 #endif /* !SMASHSERVER_HPP_ */
