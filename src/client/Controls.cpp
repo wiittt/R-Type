@@ -155,6 +155,6 @@ void Controls::draw(sf::RenderWindow &window, const Hud &hud, const std::string 
     drawLine(window, hud, MUSIC_LINE, "Music volume", std::to_string(_musicVolume) + "%");
     drawLine(window, hud, EFFECTS_LINE, "Effects volume", std::to_string(_effectsVolume) + "%");
 
-    hud.drawCenteredText(window, "Up/Down: choose   Enter: change   Left/Right: volume   P: close", 20,
+    hud.drawCenteredText(window, "Up/Down: choose   Enter: change   Left/Right: volume   P/Escape: close", 20,
         sf::Color(180, 180, 180), {size.x / 2.f, size.y - 60.f});
 }
