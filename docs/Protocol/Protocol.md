@@ -546,10 +546,10 @@ The server only knows a client is alive because it receives datagrams from it.
 
 | Where the client is | Removed after this long without a datagram |
 |---|---|
-| In a room | 3 s. The other players receive PLAYER_LEFT |
+| In a room | 5 s. The other players receive PLAYER_LEFT |
 | In the lobby | 5 s |
 
-A player removed from its room by the timeout is not in the game any more. Its next PLAYER_INPUTs are ignored until it sends JOIN_ROOM again.
+A shorter silence (a lag spike, for example) does not take the player out of its match. A client removed by the timeout is forgotten by the server: to come back, it starts again with CONNECT_REQUEST.
 
 ## 9. Errors and robustness
 
@@ -560,7 +560,7 @@ The server never trusts what it receives:
 - A message with an unknown opcode is ignored.
 - Bytes after the end of a message are ignored.
 - Game messages (PLAYER_READY, PLAYER_INPUT) from a client that is not in a room are ignored.
-- The server keeps a limited number of client addresses (32: 8 rooms × 4 players). Datagrams from more addresses are dropped, so a flood of fake clients cannot fill the memory.
+- The server keeps a limited number of client addresses (32: 8 rooms × 4 players), so a flood of fake clients cannot fill the memory. When the table is full, a new address takes the place of the lobby client silent for the longest: a flood can never push out a player who is in a room.
 - Counts are bounded: `roomCount` ≤ 8, `playerCount` ≤ 4, `entityCount` ≤ 64.
 
 A client SHOULD apply the same rules to what it receives:
