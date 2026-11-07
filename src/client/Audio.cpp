@@ -6,6 +6,7 @@
 */
 
 #include "client/Audio.hpp"
+#include <filesystem>
 
 void Audio::load(const std::string &folder)
 {
@@ -17,13 +18,17 @@ void Audio::load(const std::string &folder)
         {SoundEffect::KO, "ko.ogg"},
     };
 
+    // a missing file is skipped before SFML tries to open it, so it prints no error
     for (const auto &[effect, name] : files) {
+        std::string path = folder + "/" + name;
         sf::SoundBuffer buffer;
 
-        if (buffer.loadFromFile(folder + "/" + name))
+        if (std::filesystem::exists(path) && buffer.loadFromFile(path))
             _buffers.emplace(effect, std::move(buffer));
     }
-    _hasMusic = _music.openFromFile(folder + "/music.ogg");
+
+    std::string musicPath = folder + "/music.ogg";
+    _hasMusic = std::filesystem::exists(musicPath) && _music.openFromFile(musicPath);
     if (_hasMusic)
         _music.setLooping(true);
 }
