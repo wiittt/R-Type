@@ -90,7 +90,7 @@ void move_and_collide_system(registry &reg,
     sparse_array<component::solid> const &solids)
 {
     for (auto &&[pos, vel, col, ground] : zipper(positions, velocities, colliders, grounds)) {
-        ground.grounded = false;
+        ground.on_ground = false;
 
         pos.p.x += vel.v.x * reg.dt();
         for (auto &&[wpos, wcol, wsolid] : zipper(std::as_const(positions), colliders, solids)) {
@@ -110,7 +110,7 @@ void move_and_collide_system(registry &reg,
                 continue;
             }
             if (push_out_y(pos, vel, col, wall)) {
-                ground.grounded = true;
+                ground.on_ground = true;
             }
         }
     }
@@ -144,7 +144,7 @@ void one_way_platform_system(registry &reg,
             }
             pos.p.y = wall.top - (col.offset.y + col.size.y);
             vel.v.y = 0.F;
-            ground.grounded = true;
+            ground.on_ground = true;
             break;
         }
     }

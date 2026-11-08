@@ -11,6 +11,7 @@ set(SRC_SERVER
     ${PROJECT_SOURCE_DIR}/src/server/smash/HandleSpecialAttack.cpp
     ${PROJECT_SOURCE_DIR}/src/server/smash/HandleShield.cpp
     ${PROJECT_SOURCE_DIR}/src/server/smash/HandleRocks.cpp
+    ${PROJECT_SOURCE_DIR}/src/server/smash/HandleItems.cpp
     ${PROJECT_SOURCE_DIR}/src/server/smash/HandleMatch.cpp
 )
 

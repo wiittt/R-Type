@@ -43,6 +43,16 @@ void Hud::drawPlayerCard(sf::RenderWindow &window, const PlayerHudInfo &player, 
     name.setPosition({topLeft.x + CARD_PADDING, topLeft.y + 6.f});
     window.draw(name);
 
+    // items: the icon of the item he holds, so everybody knows he can throw a bomb
+    if (player.heldItem != nullptr) {
+        sf::Sprite icon(*player.heldItem);
+        sf::Vector2f size(player.heldItem->getSize());
+
+        icon.setScale({HELD_ITEM_SIZE / size.x, HELD_ITEM_SIZE / size.y});
+        icon.setPosition({topLeft.x + CARD_WIDTH - CARD_PADDING - HELD_ITEM_SIZE, topLeft.y + 6.f});
+        window.draw(icon);
+    }
+
     // big damage percent in the middle
     drawCenteredText(window, std::to_string(player.percent) + "%", 44,
         sf::Color::White, {center.x, center.y + 2.f});

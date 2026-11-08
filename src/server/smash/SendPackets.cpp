@@ -54,7 +54,7 @@ static smashPacket::EntityInfo makeEntityInfo(std::size_t id, smashPacket::Entit
 static smashPacket::EntityState characterState(const component::state &status, const component::velocity &vel,
     const component::grounded &ground)
 {
-    switch (status.state) {
+    switch (status.current) {
         case component::player_state::ATTACK:
             return smashPacket::EntityState::ATTACK;
         case component::player_state::SPECIAL_ATTACK:
@@ -66,7 +66,7 @@ static smashPacket::EntityState characterState(const component::state &status, c
         case component::player_state::IDLE:
             break;
     }
-    if (!ground.grounded)
+    if (!ground.on_ground)
         return smashPacket::EntityState::JUMP;
     if (vel.v.x != 0.F)
         return smashPacket::EntityState::RUN;
@@ -88,6 +88,9 @@ void SmashServer::sendSnapshot()
     const auto &hitBoxes = world.get_components<component::hit_box>();
     const auto &owners = world.get_components<component::owner>();
     const auto &scales = world.get_components<component::gravity_scale>();
+    const auto &held = world.get_components<component::held_item>();
+    const auto &items = world.get_components<component::item>();
+    const auto &bombs = world.get_components<component::bomb>();
     smashPacket::Snapshot snapshot;
 
     snapshot.phase = _phase;
@@ -99,8 +102,11 @@ void SmashServer::sendSnapshot()
         smashPacket::PlayerInfo info;
 
         info.slot = player.slot;
-        info.lives = _rules.end == match_end::LIVES ? static_cast<uint8_t>(lives[player.entity]->lives) : 0;
+        info.lives = _rules.end == match_end::LIVES ? static_cast<uint8_t>(lives[player.entity]->count) : 0;
         info.damage = static_cast<uint16_t>(damages[player.entity]->percentage);
+        info.skin = player.skin;
+        info.heldItem = player.entity < held.size() && held[player.entity] ? held[player.entity]->kind
+            : smashPacket::NO_ITEM;
         snapshot.players.push_back(info);
 
         if (isEliminated(player))
@@ -127,6 +133,20 @@ void SmashServer::sendSnapshot()
     }
     for (auto &&[id, pos, box, scale] : indexed_zipper(positions, hitBoxes, scales))
         snapshot.entities.push_back(makeEntityInfo(id, smashPacket::EntityType::ROCK, pos.p + box.offset, box.size));
+    // an item on the ground: its slot is the index of its definition in config/items.json
+    for (auto &&[id, pos, col, thing] : indexed_zipper(positions, colliders, items)) {
+        smashPacket::EntityInfo item = makeEntityInfo(id, smashPacket::EntityType::ITEM, pos.p + col.offset, col.size);
+
+        item.slot = thing.kind;
+        snapshot.entities.push_back(item);
+    }
+    // a thrown bomb: its slot is the player who threw it
+    for (auto &&[id, pos, col, thing] : indexed_zipper(positions, colliders, bombs)) {
+        smashPacket::EntityInfo bomb = makeEntityInfo(id, smashPacket::EntityType::BOMB, pos.p + col.offset, col.size);
+
+        bomb.slot = slotOf(thing.owner);
+        snapshot.entities.push_back(bomb);
+    }
 
     engine::net::Packet packet;
     packet.encodeAndPushData(smashPacket::OpCode::SNAPSHOT);

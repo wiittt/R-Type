@@ -1,6 +1,6 @@
 /*
 ** EPITECH PROJECT, 2026
-** G-ING-500-PAR-5-1-rtype-11
+** delivery
 ** File description:
 ** client
 */
@@ -10,7 +10,10 @@
 
 #include <SFML/Graphics.hpp>
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <iostream>
 #include <optional>
 #include <stdexcept>
@@ -18,11 +21,23 @@
 #include <vector>
 #include "client/Audio.hpp"
 #include "client/CharacterSelect.hpp"
+#include "client/Colors.hpp"
 #include "client/ClientMessages.hpp"
 #include "client/Controls.hpp"
 #include "client/Hud.hpp"
+#include "client/SnapshotSounds.hpp"
 #include "client/SpriteRenderer.hpp"
+#include "client/World.hpp"
 #include "client/client.hpp"
+#include "engine/config/config_loader.hpp"
+#include "engine/render/camera.hpp"
+#include "game/items_config.hpp"
+
+// assets: the config shared with the server, read from the root of the repository
+constexpr const char *CONFIG_PATH = "config/engine.json";
+
+// items: the same items as the server, to know the texture of each kind
+constexpr const char *ITEMS_PATH = "config/items.json";
 
 // down: the stick must be pushed far down, so running with it a bit down does not drop the player
 constexpr float STICK_DOWN_DEADZONE = 60.f;
@@ -30,52 +45,34 @@ constexpr float STICK_DOWN_DEADZONE = 60.f;
 // player left: how long "P2 left the game" stays on screen, in seconds
 constexpr float LEFT_MESSAGE_TIME = 3.f;
 
-// shield: blue tint of the skin, and color of the rectangle without sprites
-const sf::Color SHIELD_TINT(110, 170, 255);
-const sf::Color SHIELD_COLOR(0, 120, 255);
-
-// one color per slot (4 players max)
-const sf::Color SLOT_COLORS[4] = {
-    sf::Color::Red, sf::Color::Cyan, sf::Color::Green, sf::Color::Yellow
+// background: one layer of the scenery and how fast it scrolls to the left, in px/s
+// the far layers are slower than the near ones, so the scenery seems to have depth (parallax)
+struct LayerInfo {
+    const char *asset;
+    float speed;
 };
 
-// colorblind: the same slots with colors any colorblind player can tell apart (Okabe-Ito palette)
-const sf::Color COLORBLIND_COLORS[4] = {
-    sf::Color(230, 159, 0),     // orange
-    sf::Color(0, 114, 178),     // blue
-    sf::Color(204, 121, 167),   // pink
-    sf::Color(240, 228, 66)     // yellow
+// from the back to the front, every name is in the asset table of config/engine.json
+inline constexpr std::array<LayerInfo, 5> BACKGROUND_LAYERS = {{
+    {"bg_sky", 0.f},
+    {"bg_stars", 4.f},
+    {"bg_mountains_far", 10.f},
+    {"bg_clouds", 18.f},
+    {"bg_mountains_near", 28.f},
+}};
+
+struct BackgroundLayer {
+    sf::Texture texture;
+    float speed;
 };
 
-sf::Color slotColor(uint8_t slot, bool colorblind)
-{
-    if (slot >= 4)
-        return sf::Color::White;
-    if (colorblind)
-        return COLORBLIND_COLORS[slot];
-    return SLOT_COLORS[slot];
-}
-
-// shield: the character turns blue while he is protected
-sf::Color spriteTint(const EntityInfo &entity)
-{
-    if (entity.state == EntityState::SHIELD)
-        return SHIELD_TINT;
-    // white keeps the real colors of the skin
-    return sf::Color::White;
-}
-
-std::string playerName(uint8_t slot)
-{
-    return "P" + std::to_string(slot + 1);
-}
-
-// packet numbering: true if the packet number a comes after b
-// the numbers are 16 bits and go back to 0 after 65535, so we look at the difference
-bool isNewer(uint16_t a, uint16_t b)
-{
-    return static_cast<int16_t>(static_cast<uint16_t>(a - b)) > 0;
-}
+// textures of the arena, from the asset table of the config
+// a missing layer is skipped, an object without texture is drawn as a rectangle
+struct WorldTextures {
+    std::vector<BackgroundLayer> background;
+    std::optional<sf::Texture> rock;
+    std::vector<std::optional<sf::Texture>> items;  // items: one per item of config/items.json, same index
+};
 
 // join the first room waiting for players, or create one if there is none
 void chooseRoom(engine::net::NetworkClient &network, const std::vector<RoomInfo> &rooms)
@@ -87,42 +84,6 @@ void chooseRoom(engine::net::NetworkClient &network, const std::vector<RoomInfo>
         }
     }
     sendCreateRoom(network);
-}
-
-// sound: the character of a slot in a snapshot, nullptr if he is not in it
-const EntityInfo *findCharacter(const Snapshot &snapshot, uint8_t slot)
-{
-    for (const EntityInfo &entity : snapshot.entities) {
-        if (entity.type == EntityType::PLAYER && entity.slot == slot)
-            return &entity;
-    }
-    return nullptr;
-}
-
-// sound: the server sends no event, so we compare the new snapshot with the previous one
-void playSnapshotSounds(Audio &audio, const Snapshot &before, const Snapshot &after)
-{
-    // a character who starts an action
-    for (const EntityInfo &entity : after.entities) {
-        if (entity.type != EntityType::PLAYER)
-            continue;
-        const EntityInfo *old = findCharacter(before, entity.slot);
-        if (old == nullptr || old->state == entity.state)
-            continue;
-        if (entity.state == EntityState::JUMP)
-            audio.play(SoundEffect::JUMP);
-        else if (entity.state == EntityState::ATTACK || entity.state == EntityState::SPECIAL)
-            audio.play(SoundEffect::ATTACK);
-        else if (entity.state == EntityState::HIT)
-            audio.play(SoundEffect::HIT);
-    }
-    // a player who lost a life
-    for (const PlayerInfo &player : after.players) {
-        for (const PlayerInfo &old : before.players) {
-            if (old.slot == player.slot && player.lives < old.lives)
-                audio.play(SoundEffect::KO);
-        }
-    }
 }
 
 // PS5 controller buttons held down, nothing if no controller is plugged
@@ -166,11 +127,33 @@ uint8_t readButtons(const Controls &controls, bool windowFocused)
     return controls.readKeyboard() | readController();
 }
 
-// the game is always WIDTH x HEIGHT like on the server
-// it keeps its shape, with bars on the sides if the window is not 16:9
-sf::View gameView(sf::Vector2u windowSize)
+// camera: the whole arena, WIDTH x HEIGHT like on the server
+const engine::camera FULL_ARENA{vec2{WIDTH / 2.f, HEIGHT / 2.f}, vec2{static_cast<float>(WIDTH), static_cast<float>(HEIGHT)}};
+
+// camera: the engine frames every character still in the arena, like in Smash
+// it zooms in when they are close and zooms out when they are far, the whole arena if nobody is there
+engine::camera cameraTarget(const Snapshot &snapshot, const engine::camera_config &config)
 {
-    sf::View view(sf::FloatRect({0.f, 0.f}, {static_cast<float>(WIDTH), static_cast<float>(HEIGHT)}));
+    std::vector<engine::aabb> players;
+
+    for (const EntityInfo &entity : snapshot.entities) {
+        if (entity.type != EntityType::PLAYER)
+            continue;
+        vec2 topLeft{entity.x, entity.y};
+        vec2 size{static_cast<float>(entity.width), static_cast<float>(entity.height)};
+        players.push_back(engine::aabb{topLeft, topLeft + size});
+    }
+    std::optional<engine::camera> target = engine::target_camera(players, config);
+    if (!target)
+        return FULL_ARENA;
+    return *target;
+}
+
+// the part of the world the camera shows, in the window
+// it keeps its shape, with bars on the sides if the window is not 16:9
+sf::View gameView(sf::Vector2u windowSize, const engine::camera &camera)
+{
+    sf::View view({camera.center.x, camera.center.y}, {camera.size.x, camera.size.y});
 
     if (windowSize.x == 0 || windowSize.y == 0)
         return view;
@@ -200,85 +183,24 @@ sf::View hudView(sf::Vector2u windowSize)
     return sf::View(sf::FloatRect({0.f, 0.f}, size / scale));
 }
 
-// small white arrow above our own character
-void drawMarker(sf::RenderWindow &window, const EntityInfo &entity)
+// background: every layer scrolls with the time, not with the frames, so the speed is the same on every computer
+// the textures are repeated: when a layer goes out on the left it comes back on the right
+void drawBackground(sf::RenderWindow &window, const WorldTextures &textures, float seconds)
 {
-    sf::CircleShape arrow(8.f, 3);
+    for (const BackgroundLayer &layer : textures.background) {
+        sf::Vector2u size = layer.texture.getSize();
+        sf::Sprite sprite(layer.texture);
+        int offset = static_cast<int>(std::fmod(seconds * layer.speed, static_cast<float>(size.x)));
 
-    arrow.setOrigin({8.f, 8.f});
-    arrow.setRotation(sf::degrees(180.f));
-    arrow.setPosition({entity.x + entity.width / 2.f, entity.y - 14.f});
-    arrow.setFillColor(sf::Color::White);
-    window.draw(arrow);
-}
-
-// colorblind: the name above each character, so the players are not told apart by the color only
-void drawPlayerName(sf::RenderWindow &window, Hud &hud, const EntityInfo &entity, bool colorblind)
-{
-    hud.drawCenteredText(window, playerName(entity.slot), 18, slotColor(entity.slot, colorblind),
-        {entity.x + entity.width / 2.f, entity.y - 34.f});
-}
-
-void drawEntity(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const EntityInfo &entity,
-    uint8_t mySlot, std::size_t mySkin, bool colorblind)
-{
-    bool isPlayer = entity.type == EntityType::PLAYER;
-
-    // skins: our character has the chosen skin, the others the first one
-    // until the server sends the skin of each player
-    std::size_t skin = 0;
-    if (entity.slot == mySlot)
-        skin = mySkin;
-
-    // players are drawn with their animation when the sprites are there
-    if (isPlayer && skins[skin].drawPlayer(window, entity, spriteTint(entity))) {
-        if (entity.slot == mySlot)
-            drawMarker(window, entity);
-        drawPlayerName(window, hud, entity, colorblind);
-        return;
-    }
-
-    sf::RectangleShape shape({static_cast<float>(entity.width), static_cast<float>(entity.height)});
-    shape.setPosition({entity.x, entity.y});
-
-    if (entity.type == EntityType::PLATFORM)
-        shape.setFillColor(sf::Color(90, 90, 90));
-    else if (entity.type == EntityType::PROJECTILE)
-        shape.setFillColor(sf::Color(255, 220, 0));
-    else if (entity.type == EntityType::ROCK)
-        shape.setFillColor(sf::Color(130, 90, 50));
-    else if (entity.state == EntityState::SHIELD)
-        shape.setFillColor(SHIELD_COLOR);
-    else
-        shape.setFillColor(slotColor(entity.slot, colorblind));
-
-    // a white border shows which character is ours
-    if (isPlayer && entity.slot == mySlot) {
-        shape.setOutlineColor(sf::Color::White);
-        shape.setOutlineThickness(2.f);
-    }
-    window.draw(shape);
-    if (isPlayer)
-        drawPlayerName(window, hud, entity, colorblind);
-}
-
-// the game itself: platforms, players, projectiles
-void drawEntities(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const Snapshot &snapshot,
-    uint8_t mySlot, std::size_t mySkin, bool colorblind)
-{
-    // platforms first so the players are drawn on top of them
-    for (const EntityInfo &entity : snapshot.entities) {
-        if (entity.type == EntityType::PLATFORM)
-            drawEntity(window, hud, skins, entity, mySlot, mySkin, colorblind);
-    }
-    for (const EntityInfo &entity : snapshot.entities) {
-        if (entity.type != EntityType::PLATFORM)
-            drawEntity(window, hud, skins, entity, mySlot, mySkin, colorblind);
+        sprite.setTextureRect(sf::IntRect({offset, 0}, {static_cast<int>(size.x), static_cast<int>(size.y)}));
+        sprite.setScale({static_cast<float>(WIDTH) / size.x, static_cast<float>(HEIGHT) / size.y});
+        window.draw(sprite);
     }
 }
 
-// one card per player with his percent and his lives
-void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, bool colorblind)
+// one card per player with his percent, his lives and the item he holds
+void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, const WorldTextures &textures,
+    bool colorblind)
 {
     std::vector<PlayerHudInfo> hudPlayers;
 
@@ -288,6 +210,10 @@ void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot
         info.percent = player.damage;
         info.lives = player.lives;
         info.color = slotColor(player.slot, colorblind);
+        // items: heldItem is the index of the item in config/items.json, NO_ITEM if he holds nothing
+        if (player.heldItem != smashPacket::NO_ITEM && player.heldItem < textures.items.size()
+            && textures.items[player.heldItem])
+            info.heldItem = &*textures.items[player.heldItem];
         hudPlayers.push_back(info);
     }
     hud.draw(window, hudPlayers);
@@ -343,6 +269,99 @@ void drawPlayerLeft(sf::RenderWindow &window, Hud &hud, uint8_t slot, bool color
         {size.x / 2.f, size.y - 100.f});
 }
 
+// assets: the config of the game, the default one if the file is missing or broken
+engine_config loadConfig()
+{
+    try {
+        return config_loader::load_config(CONFIG_PATH);
+    } catch (const std::exception &error) {
+        std::cerr << error.what() << ", default config used" << std::endl;
+    }
+    return engine_config{};
+}
+
+// assets: the folder of each skin comes from the asset table of the config
+// a skin missing from the table or from the disk is drawn as a rectangle
+void loadSkins(SkinSprites &skins, const engine::asset_table &assets)
+{
+    for (std::size_t i = 0; i < SKIN_COUNT; i++) {
+        const engine::asset_entry *entry = assets.find(assets.id_of(SKINS[i].asset));
+
+        if (entry == nullptr) {
+            std::cerr << "No asset " << SKINS[i].asset << " in " << CONFIG_PATH << ", rectangles are used" << std::endl;
+            continue;
+        }
+        if (!skins[i].load(entry->path))
+            std::cerr << "No sprites found in " << entry->path << ", rectangles are used" << std::endl;
+    }
+}
+
+// one texture of the asset table, nothing if its name or its file is missing
+// fallback: what the game does without it, written in the error message
+std::optional<sf::Texture> loadTexture(const engine::asset_table &assets, const std::string &name,
+    const std::string &fallback)
+{
+    const engine::asset_entry *entry = assets.find(assets.id_of(name));
+    sf::Texture texture;
+
+    if (entry == nullptr) {
+        std::cerr << "No asset " << name << " in " << CONFIG_PATH << ", " << fallback << std::endl;
+        return std::nullopt;
+    }
+    // a missing file is checked first, so SFML prints no error
+    if (!std::filesystem::exists(entry->path) || !texture.loadFromFile(entry->path)) {
+        std::cerr << "Cannot load " << entry->path << ", " << fallback << std::endl;
+        return std::nullopt;
+    }
+    return texture;
+}
+
+// items: the items of the server, none if the file is missing or broken
+items_config loadItems()
+{
+    try {
+        return items_loader::load_items(ITEMS_PATH);
+    } catch (const std::exception &error) {
+        std::cerr << error.what() << ", items are drawn as rectangles" << std::endl;
+    }
+    return items_config{};
+}
+
+// items: the texture of every item, at the index of the item in config/items.json, given to the world
+// bombs: the texture of the bomb item is also the one of the thrown bombs, its radius the one of the explosion
+void loadItemTextures(WorldTextures &textures, World &world, const items_config &items, const engine::asset_table &assets)
+{
+    textures.items.resize(items.items.size());
+    for (std::size_t kind = 0; kind < items.items.size(); kind++) {
+        const item_definition &item = items.items[kind];
+        std::uint32_t id = assets.id_of(item.texture);
+
+        if (item.effect == component::item_effect::BOMB)
+            world.setExplosionRadius(item.bomb.radius);
+        if (item.texture.empty())
+            continue;
+        textures.items[kind] = loadTexture(assets, item.texture, "this item is drawn as a rectangle");
+        if (!textures.items[kind])
+            continue;
+        world.setItemTexture(static_cast<uint8_t>(kind), id, *textures.items[kind]);
+        if (item.effect == component::item_effect::BOMB)
+            world.setBombTexture(id, *textures.items[kind]);
+    }
+}
+
+// background: the layers found in the asset table, repeated so they can scroll forever
+void loadBackground(WorldTextures &textures, const engine::asset_table &assets)
+{
+    for (const LayerInfo &info : BACKGROUND_LAYERS) {
+        std::optional<sf::Texture> texture = loadTexture(assets, info.asset, "this background layer is skipped");
+
+        if (!texture)
+            continue;
+        texture->setRepeated(true);
+        textures.background.push_back({std::move(*texture), info.speed});
+    }
+}
+
 // port given on the command line: false if it is not a number between 1 and 65535
 bool parsePort(const std::string &text, unsigned short &port)
 {
@@ -389,12 +408,31 @@ int main(int ac, char **av)
     Controls controls;
     CharacterSelect selector;
 
+    // assets: the textures listed in the config, the same table as the server
+    engine_config config = loadConfig();
+
+    // config: the keys of config/engine.json replace the default ones, the menu can still change them
+    controls.applyBindings(config.input_bindings.keys);
+
     // skins: the animations of every character, a rectangle for the ones that are missing
     SkinSprites skins;
-    for (std::size_t i = 0; i < SKIN_COUNT; i++) {
-        if (!skins[i].load(SKINS[i].folder))
-            std::cerr << "No sprites found in " << SKINS[i].folder << ", rectangles are used" << std::endl;
-    }
+    loadSkins(skins, config.assets);
+
+    // rocks: the textures of the arena objects, rectangles for the ones that are missing
+    WorldTextures worldTextures;
+    worldTextures.rock = loadTexture(config.assets, "rock", "rocks are drawn as rectangles");
+
+    // the arena: an ECS registry of the engine, drawn with the engine draw list
+    World world;
+    if (worldTextures.rock)
+        world.setRockTexture(config.assets.id_of("rock"), *worldTextures.rock);
+
+    // items: their textures, from config/items.json and the asset table
+    loadItemTextures(worldTextures, world, loadItems(), config.assets);
+
+    // background: the animated scenery, behind every screen
+    loadBackground(worldTextures, config.assets);
+    sf::Clock backgroundClock;
 
     // sound: the missing files are just not played
     Audio audio;
@@ -415,6 +453,10 @@ int main(int ac, char **av)
     uint16_t snapshotSequence = 0;
     unsigned int lostPackets = 0;
 
+    // camera: where it looks now, it moves toward its target a bit every frame
+    engine::camera camera = FULL_ARENA;
+    sf::Clock frameClock;
+
     sf::Clock retryClock;
     sf::Clock readyClock;
 
@@ -434,6 +476,9 @@ int main(int ac, char **av)
                 // the menu waits for a new key: every key goes to it
                 if (paused && controls.isWaitingForKey())
                     controls.handleKey(key->code);
+                // Escape closes the menu if it is open, else it quits the game
+                else if (key->code == sf::Keyboard::Key::Escape && paused)
+                    paused = false;
                 else if (key->code == sf::Keyboard::Key::Escape)
                     window.close();
                 else if (key->code == sf::Keyboard::Key::P && canOpenMenu)
@@ -461,7 +506,8 @@ int main(int ac, char **av)
             uint16_t sequence = packet.getSequence();
 
             // packet numbering: a jump in the numbers means some packets were lost on the way
-            if (!lastSequence || isNewer(sequence, *lastSequence)) {
+            // the engine compares the numbers, they go back to 0 after 65535
+            if (!lastSequence || engine::net::isNewerSequence(sequence, *lastSequence)) {
                 if (lastSequence)
                     lostPackets += static_cast<uint16_t>(sequence - *lastSequence) - 1;
                 lastSequence = sequence;
@@ -484,7 +530,7 @@ int main(int ac, char **av)
                     leftClock.restart();
                 } else if (opcode == OpCode::SNAPSHOT) {
                     // packet numbering: a late or duplicated snapshot is older than the one on screen
-                    if (!snapshot || isNewer(sequence, snapshotSequence)) {
+                    if (!snapshot || engine::net::isNewerSequence(sequence, snapshotSequence)) {
                         Snapshot next = smashPacket::readSnapshot(packet);
 
                         // sound: what changed since the previous snapshot
@@ -492,6 +538,7 @@ int main(int ac, char **av)
                             playSnapshotSounds(audio, *snapshot, next);
                         snapshot = next;
                         snapshotSequence = sequence;
+                        world.applySnapshot(*snapshot, skins, mySlot, selector.getSelected());
                     }
                 }
             } catch (const std::exception &) {
@@ -504,7 +551,7 @@ int main(int ac, char **av)
         bool inLobby = snapshot && snapshot->phase == MatchPhase::WAITING;
         if (connection == ConnectionState::CONNECTED && inLobby
             && readyClock.getElapsedTime().asSeconds() > CONNECT_RETRY_DELAY) {
-            sendReady(network);
+            sendReady(network, static_cast<uint8_t>(selector.getSelected()));
             readyClock.restart();
         }
 
@@ -530,10 +577,20 @@ int main(int ac, char **av)
 
         window.clear(sf::Color(20, 20, 40));
 
-        // the game with its own view
+        // camera: follows the characters smoothly, with the time and not the frames
+        float frameTime = frameClock.restart().asSeconds();
+        if (connection == ConnectionState::CONNECTED && snapshot)
+            camera = engine::update_camera(camera, cameraTarget(*snapshot, config.camera),
+                config.camera.follow_speed, frameTime);
+
+        // the animated background does not zoom: it always fills the game view
+        window.setView(gameView(window.getSize(), FULL_ARENA));
+        drawBackground(window, worldTextures, backgroundClock.getElapsedTime().asSeconds());
+
+        // the game, seen through the camera
         if (connection == ConnectionState::CONNECTED && snapshot) {
-            window.setView(gameView(window.getSize()));
-            drawEntities(window, hud, skins, *snapshot, mySlot, selector.getSelected(), colorblind);
+            window.setView(gameView(window.getSize(), camera));
+            world.draw(window, hud, skins, mySlot, colorblind);
         }
 
         // then the HUD over it, with the view of the whole window
@@ -549,7 +606,7 @@ int main(int ac, char **av)
             hud.drawMessage(window, "Connection refused",
                 "Server full or match already started (Escape to quit)", sf::Color::Red);
         } else if (snapshot) {
-            drawPlayersHud(window, hud, *snapshot, colorblind);
+            drawPlayersHud(window, hud, *snapshot, worldTextures, colorblind);
             drawPhase(window, hud, *snapshot, colorblind);
             // player left: the message disappears after a few seconds
             if (leftSlot && leftClock.getElapsedTime().asSeconds() < LEFT_MESSAGE_TIME)

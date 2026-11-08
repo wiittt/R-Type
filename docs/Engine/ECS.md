@@ -17,7 +17,7 @@ Templates live in headers: `sparse_array` and `zipper_iterator` declare their AP
 - **Entity**: an opaque ID (`entity_t`). Only the registry can create one. It converts implicitly to `std::size_t`.
 - **Component**: a plain `struct` holding data only. No logic, no SFML types.
 - **System**: a free function or lambda. It receives the registry, then the component arrays it asked for.
-- **Resource**: a single object per type, shared by all systems and not attached to an entity (camera, window, config, network queue).
+- **Resource**: a single object per type, shared by all systems and not attached to an entity (physics config, explosion log, network queue).
 
 ## How to use
 
@@ -66,11 +66,11 @@ int main()
 | Method | Description |
 | --- | --- |
 | `spawn_entity()` | New entity. Reuses the ID of a killed entity when available |
-| `entity_from_index(idx)` | Build a handle from a raw ID (e.g. received from the network) |
+| `entity_from_index(idx)` | Static. Builds a handle from a raw ID (e.g. received from the network) |
 | `is_alive(e)` | True if the ID is currently in use |
 | `kill_entity(e)` | Removes all its components and frees its ID. No-op if already dead |
 | `register_component<T>()` | Creates the array for `T`. Safe to call twice |
-| `get_components<T>()` | Returns the `sparse_array<T>`. Throws if `T` was not registered |
+| `get_components<T>()` | Returns the `sparse_array<T>`. Throws `std::runtime_error` if `T` was not registered |
 | `add_component(e, value)` | Copies or moves `value` into `e` |
 | `emplace_component<T>(e, args...)` | Builds `T` in place by calling its **constructor** |
 | `remove_component<T>(e)` | Removes `T` from `e` |
@@ -88,14 +88,23 @@ int main()
 | `has_resource<T>()` | True if a `T` is stored |
 | `remove_resource<T>()` | Destroys the stored `T`. No-op if absent |
 
+## Errors
+
+| Call | Exception |
+| --- | --- |
+| `get_components<T>()`, `add_component` on an unregistered `T` | `std::runtime_error` ("Component array not found") |
+| `get_resource<T>()` when `T` is absent | `std::out_of_range` ("Resource not found") |
+
+A system that reads a resource (e.g. `gravity_system` reads `physics_config`) needs it to exist: `register_engine_systems` creates it if it is missing; in a test that registers systems by hand, call `set_resource` first.
+
 ## Resources
 
 ```cpp
-struct camera { float x = 0.F; float y = 0.F; };
+struct camera_state { float x = 0.F; float y = 0.F; };
 
-r.set_resource<camera>();                 // create the camera
-r.get_resource<camera>().x = 3.F;         // any system can read or write it
-if (r.has_resource<camera>()) { /* ... */ }
+r.set_resource<camera_state>();                 // create it
+r.get_resource<camera_state>().x = 3.F;         // any system can read or write it
+if (r.has_resource<camera_state>()) { /* ... */ }
 ```
 
 - One object per type. A second `set_resource<T>` **replaces** the first: references to the old object become invalid.
@@ -108,6 +117,7 @@ if (r.has_resource<camera>()) { /* ... */ }
 Holds a `std::optional<T>` per entity ID. An empty slot means "this entity has no `T`".
 `operator[]`, `size()`, `begin()/end()`, `insert_at`, `emplace_at`, `erase`,
 `get_index(ref)` (returns `size()` if the reference is not in the array).
+The array can be shorter than an entity ID: test `idx < array.size()` before reading an optional component by index.
 
 ## `zipper` / `indexed_zipper`
 
@@ -124,7 +134,7 @@ for (auto &&[id, p, v] : indexed_zipper(positions, velocities)) { /* id = entity
 | Method | Description |
 | --- | --- |
 | `fixed_timestep(tick_rate{hz}, max_steps{n})` | Tick rate in Hz (default 60), cap on catch-up ticks per frame (default 5) |
-| `advance()` | Number of fixed ticks to run now |
+| `advance()` | Number of fixed ticks to run now (a frame longer than 0.25 s is clamped) |
 | `dt()` | Duration of one tick in seconds |
 | `alpha()` | Progress between two ticks, in [0, 1) (render interpolation) |
 | `sleep()` | Sleeps until the next tick is due |
@@ -132,7 +142,7 @@ for (auto &&[id, p, v] : indexed_zipper(positions, velocities)) { /* id = entity
 ## Rules
 
 1. Register every component type before using it.
-2. Systems run in registration order: register input, then physics, then gameplay.
+2. Systems run in registration order: input, then physics, then gameplay.
 3. The registry is **not thread-safe**. One thread (the game loop) owns it; other threads send it messages through a thread-safe queue.
 4. Never add or remove components, or kill entities, inside a zipper loop: use the `_later` functions. `spawn_entity` is safe in a loop, but give the new entity its components with `add_component_later`.
 5. IDs are reused after `kill_entity`. Never keep an `entity_t` after killing it.
