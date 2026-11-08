@@ -58,16 +58,21 @@ void SmashServer::run()
         if (steps > 0) {
             float dt = static_cast<float>(timer.dt());
 
+            float elapsed = 0.F;
+
             applyInputs();
             for (int step = 0; step < steps; ++step) {
                 rememberLives();
                 _registry.run_systems(dt);
+                float played = _registry.dt(); // 0 during a hitstop (registry::freeze): the timers wait too
+
                 applyKnockOuts();
-                updateCombat(dt);
-                updateRocks(dt);
-                updateItems(dt);
+                updateCombat(played);
+                updateRocks(played);
+                updateItems(played);
+                elapsed += played;
             }
-            updateMatch(dt * static_cast<float>(steps));
+            updateMatch(elapsed);
             sendSnapshot();
         }
         _network.sendPendingPackets();

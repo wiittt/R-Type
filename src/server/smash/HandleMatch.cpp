@@ -135,6 +135,8 @@ void SmashServer::onKnockOut(Player &player)
     bool fighting = _phase == smashPacket::MatchPhase::FIGHTING;
 
     loseItems(player);
+    if (fighting)
+        _registry.freeze(KO_HITSTOP); // not in WAITING or COUNTDOWN: a fall there is not a KO
     if (fighting && _rules.end == match_end::TIMER) {
         player.falls += 1;
         for (auto &entry : _players) {
@@ -150,6 +152,7 @@ void SmashServer::onKnockOut(Player &player)
             return;
         }
     } else if (isEliminated(player)) {
+        _registry.freeze(LAST_KO_HITSTOP);
         removeFromArena(player);
         std::cout << "Player " << player.slot + 1 << " is out of lives\n";
         return;
