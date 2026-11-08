@@ -129,7 +129,9 @@ class SmashServer {
         void endAttack(Player &player);
         void updateCombat(float dt);
         void applyHits(Player &attacker);
-        void hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft, uint8_t attackerSlot);
+        // hitstop false: the room does not freeze (projectiles)
+        void hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft, uint8_t attackerSlot,
+            bool hitstop = true);
 
         // Shield (HandleShield.cpp)
         void updateShield(Player &player, bool shieldHeld);
