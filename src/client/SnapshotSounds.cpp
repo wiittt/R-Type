@@ -5,12 +5,9 @@
 ** SnapshotSounds
 */
 
-
 #include "client/SnapshotSounds.hpp"
 
-using smashPacket::EntityState;
-
-// the character of a slot in a snapshot, nullptr if he is not in it
+// character of a slot, nullptr if he is not in the snapshot
 static const EntityInfo *findCharacter(const Snapshot &snapshot, uint8_t slot)
 {
     for (const EntityInfo &entity : snapshot.entities) {

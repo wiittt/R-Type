@@ -12,13 +12,12 @@
 #include <map>
 #include <optional>
 
-// name of a key as written on the keyboard
+// name of the key as written on the keyboard
 static std::string keyName(sf::Keyboard::Key key)
 {
     return sf::Keyboard::getDescription(sf::Keyboard::delocalize(key)).toAnsiString();
 }
 
-// config: "Left" and "left" are the same name
 static std::string toLower(const std::string &text)
 {
     std::string lower = text;
@@ -28,8 +27,7 @@ static std::string toLower(const std::string &text)
     return lower;
 }
 
-// config: the SFML key of a name written in config/engine.json ("Q", "Space", "Left"...)
-// nothing if the name is unknown
+// SFML key of a name from config/engine.json, nothing if unknown
 static std::optional<sf::Keyboard::Key> keyFromName(const std::string &name)
 {
     std::map<std::string, sf::Keyboard::Key> keys = {
@@ -42,7 +40,7 @@ static std::optional<sf::Keyboard::Key> keyFromName(const std::string &name)
         {"lalt", sf::Keyboard::Key::LAlt}, {"ralt", sf::Keyboard::Key::RAlt},
     };
 
-    // the letters A to Z and the digits 0 to 9 follow each other in sf::Keyboard::Key
+    // A to Z and 0 to 9 follow each other in sf::Keyboard::Key
     for (int i = 0; i < 26; i++)
         keys[std::string(1, static_cast<char>('a' + i))] = static_cast<sf::Keyboard::Key>(static_cast<int>(sf::Keyboard::Key::A) + i);
     for (int i = 0; i < 10; i++)
@@ -56,7 +54,6 @@ static std::optional<sf::Keyboard::Key> keyFromName(const std::string &name)
 
 Controls::Controls()
 {
-    // default keys
     _bindings = {{
         {"Left", sf::Keyboard::Key::Left, Button::LEFT},
         {"Right", sf::Keyboard::Key::Right, Button::RIGHT},
@@ -71,12 +68,11 @@ Controls::Controls()
 void Controls::applyBindings(const std::map<std::string, std::string> &keys)
 {
     for (KeyBinding &binding : _bindings) {
-        // the action in the config has the name of the menu line in lower case ("left", "jump"...)
+        // the config uses the menu name in lower case ("left", "jump"...)
         auto found = keys.find(toLower(binding.name));
         if (found == keys.end())
             continue;
 
-        // an unknown key name keeps the default key
         std::optional<sf::Keyboard::Key> key = keyFromName(found->second);
         if (!key) {
             std::cerr << "Unknown key " << found->second << " for " << found->first
@@ -103,9 +99,8 @@ void Controls::handleKey(sf::Keyboard::Key key)
     if (key == sf::Keyboard::Key::Unknown)
         return;
 
-    // waiting for the new key of the selected action
     if (_waitingForKey) {
-        // Escape cancels and P stays the menu key
+        // Escape cancels, P stays the menu key
         if (key == sf::Keyboard::Key::Escape) {
             _waitingForKey = false;
             return;
@@ -117,19 +112,17 @@ void Controls::handleKey(sf::Keyboard::Key key)
         return;
     }
 
-    // move in the list
     if (key == sf::Keyboard::Key::Up && _selected > 0)
         _selected--;
     if (key == sf::Keyboard::Key::Down && _selected + 1 < MENU_LINES)
         _selected++;
 
-    // sound: Left and Right change the volume of a volume line
     if (key == sf::Keyboard::Key::Left)
         changeVolume(-VOLUME_STEP);
     if (key == sf::Keyboard::Key::Right)
         changeVolume(VOLUME_STEP);
 
-    // Enter switches the colorblind option, or waits for the new key of an action
+    // Enter switches colorblind mode, or waits for a new key
     if (key != sf::Keyboard::Key::Enter)
         return;
     if (_selected == COLORBLIND_LINE)
@@ -178,7 +171,6 @@ void Controls::drawLine(sf::RenderWindow &window, const Hud &hud, std::size_t li
     sf::Color color = sf::Color::White;
     float y = MENU_TOP + line * MENU_LINE_HEIGHT;
 
-    // the selected line is in yellow
     if (line == _selected)
         color = sf::Color::Yellow;
     hud.drawCenteredText(window, name, 28, color, {size.x / 2.f - MENU_COLUMN_GAP, y});
@@ -187,17 +179,15 @@ void Controls::drawLine(sf::RenderWindow &window, const Hud &hud, std::size_t li
 
 void Controls::draw(sf::RenderWindow &window, const Hud &hud, const std::string &title) const
 {
-    // size of the HUD view, not of the window in pixels
+    // size of the HUD view, not of the window
     sf::Vector2f size = window.getView().getSize();
 
-    // dark layer over the whole screen
     sf::RectangleShape overlay(size);
     overlay.setFillColor(sf::Color(0, 0, 0, 170));
     window.draw(overlay);
 
     hud.drawCenteredText(window, title, 56, sf::Color::White, {size.x / 2.f, MENU_TITLE_Y});
 
-    // one line per action: its name and its key
     for (std::size_t i = 0; i < KEY_COUNT; i++) {
         std::string key = keyName(_bindings[i].key);
 
@@ -206,7 +196,6 @@ void Controls::draw(sf::RenderWindow &window, const Hud &hud, const std::string 
         drawLine(window, hud, i, _bindings[i].name, key);
     }
 
-    // the options under the keys
     std::string colorblind = "OFF";
     if (_colorblind)
         colorblind = "ON";

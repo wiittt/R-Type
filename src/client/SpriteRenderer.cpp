@@ -10,7 +10,6 @@
 
 bool SpriteRenderer::load(const std::string &folder)
 {
-    // file of the animation of each state
     const std::map<EntityState, std::string> files = {
         {EntityState::IDLE, "idle"},
         {EntityState::RUN, "run"},
@@ -28,18 +27,18 @@ bool SpriteRenderer::load(const std::string &folder)
             continue;
         _frameSize = static_cast<float>(image.getSize().y);
 
-        // the idle animation tells where the character is inside an image
+        // the idle animation tells where the body is inside an image
         if (state == EntityState::IDLE)
             measureBody(image);
         _textures.emplace(state, std::move(texture));
     }
 
-    // fall: an animation without state in the protocol, used when a jumping character goes down
+    // fall.png is optional, the protocol has no fall state
     sf::Texture fall;
     if (fall.loadFromFile(folder + "/fall.png"))
         _fall = std::move(fall);
 
-    // nothing measured the whole image is the character
+    // nothing measured: the whole image is the body
     if (_bodyBottom <= _bodyTop) {
         _bodyCenterX = _frameSize / 2.f;
         _bodyTop = 0.f;
@@ -56,7 +55,7 @@ void SpriteRenderer::measureBody(const sf::Image &image)
     unsigned int top = size;
     unsigned int bottom = 0;
 
-    // look for the visible pixels of the first image
+    // box around the visible pixels
     for (unsigned int y = 0; y < size; y++) {
         for (unsigned int x = 0; x < size; x++) {
             if (image.getPixel({x, y}).a == 0)
@@ -67,7 +66,6 @@ void SpriteRenderer::measureBody(const sf::Image &image)
             bottom = std::max(bottom, y);
         }
     }
-    // empty image nothing to measure
     if (bottom < top)
         return;
     _bodyCenterX = (left + right + 1) / 2.f;
@@ -77,7 +75,7 @@ void SpriteRenderer::measureBody(const sf::Image &image)
 
 bool SpriteRenderer::frameOf(const EntityInfo &entity, SpriteFrame &frame, bool falling) const
 {
-    // the animation of the state or the idle one if there is none
+    // idle if the state has no animation
     auto it = _textures.find(entity.state);
     if (it == _textures.end())
         it = _textures.find(EntityState::IDLE);
@@ -85,26 +83,24 @@ bool SpriteRenderer::frameOf(const EntityInfo &entity, SpriteFrame &frame, bool 
         return false;
     const sf::Texture *chosen = &it->second;
 
-    // fall: going down in the air, with the fall animation instead of the jump one
     frame.falling = falling && entity.state == EntityState::JUMP && _fall.has_value();
     if (frame.falling)
         chosen = &*_fall;
     const sf::Texture &texture = *chosen;
 
-    // which image of the strip to show now
     int size = static_cast<int>(_frameSize);
     int count = static_cast<int>(texture.getSize().x) / size;
     if (count <= 0)
         return false;
     int image = static_cast<int>(_clock.getElapsedTime().asSeconds() / FRAME_DURATION) % count;
 
-    // the character is as tall as the hitbox, his feet in the middle of its bottom
+    // as tall as the hitbox, feet at the middle of its bottom
     float scale = entity.height / (_bodyBottom - _bodyTop);
     float feetX = entity.x + entity.width / 2.f;
     float feetY = entity.y + entity.height;
     float bodyX = _bodyCenterX;
 
-    // turned to the left the image is mirrored, so the body is at the other side of it
+    // the image is mirrored, so the body moves to the other side
     if (entity.facingLeft)
         bodyX = _frameSize - _bodyCenterX;
 
@@ -129,7 +125,7 @@ bool SpriteRenderer::drawPlayer(sf::RenderWindow &window, const EntityInfo &enti
     float scaleX = frame.size.x / static_cast<float>(frame.rect.size.x);
     float scaleY = frame.size.y / static_cast<float>(frame.rect.size.y);
 
-    // a negative scale mirrors the image to the left of its position, so it starts at the right edge
+    // a negative scale draws to the left, so start at the right edge
     if (frame.flipped) {
         scaleX = -scaleX;
         position.x += frame.size.x;

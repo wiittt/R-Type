@@ -5,7 +5,6 @@
 ** Colors
 */
 
-
 #pragma once
 
 #include <SFML/Graphics.hpp>
@@ -13,13 +12,12 @@
 #include <string>
 #include "client/client.hpp"
 
-// color of a player slot, the colorblind palette if the option is on
 sf::Color slotColor(uint8_t slot, bool colorblind);
 
-// shield: the tint of a character sprite, blue while he is protected
-sf::Color spriteTint(const EntityInfo &entity);
+// blue while he shields, the slot color in colorblind mode, white otherwise to keep the real colors
+sf::Color spriteTint(const EntityInfo &entity, bool colorblind);
 
-// shield: color of a character drawn as a rectangle while he is protected
+// color of a character drawn as a rectangle while he shields
 sf::Color shieldColor();
 
 // "P1", "P2"... from a slot

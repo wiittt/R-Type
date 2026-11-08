@@ -5,11 +5,10 @@
 ** SnapshotSounds
 */
 
-
 #pragma once
 
 #include "client/Audio.hpp"
 #include "client/client.hpp"
 
-// sound: the server sends no event, so we compare the new snapshot with the previous one
+// the server sends no sound event, so we compare two snapshots
 void playSnapshotSounds(Audio &audio, const Snapshot &before, const Snapshot &after);
