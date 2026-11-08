@@ -26,8 +26,9 @@
         //? Action en cours
         enum class player_state : std::uint8_t { IDLE, ATTACK, SPECIAL_ATTACK, HIT, SHIELD };
 
-        struct state         { player_state state = player_state::IDLE; };
-        struct lives         { int lives = 3; };
+        //? Jamais un champ du même nom que sa struct : MSVC (Windows) ne le compile pas.
+        struct state         { player_state current = player_state::IDLE; };
+        struct lives         { int count = 3; };
         struct damage        { float percentage = 0.F; };// % de dégâts cumulés
 
         //? Arène

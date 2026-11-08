@@ -22,7 +22,7 @@ void SmashServer::startAttack(Player &player)
         component::hit_box{ATTACK_SIZE, offset, ATTACK_DAMAGE, ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_SCALE});
     _registry.add_component(hitbox, component::owner{player.entity});
     _registry.add_component(hitbox, component::touches{});
-    _registry.get_components<component::state>()[player.entity]->state = component::player_state::ATTACK;
+    _registry.get_components<component::state>()[player.entity]->current = component::player_state::ATTACK;
     player.attack = hitbox;
     player.attackHits.clear();
     player.stateTimer = ATTACK_DURATION;
@@ -49,12 +49,12 @@ void SmashServer::updateCombat(float dt)
 
         if (player.attack)
             applyHits(player);
-        if (status.state == component::player_state::IDLE || status.state == component::player_state::SHIELD)
+        if (status.current == component::player_state::IDLE || status.current == component::player_state::SHIELD)
             continue;
         player.stateTimer -= dt;
         if (player.stateTimer <= 0.F) {
             endAttack(player);
-            status.state = component::player_state::IDLE;
+            status.current = component::player_state::IDLE;
         }
     }
 }
@@ -95,6 +95,6 @@ void SmashServer::hitPlayer(Player &victim, const component::hit_box &box, bool 
     _registry.get_components<component::velocity>()[victim.entity]->v =
         direction * (box.base_knockback + box.knockback_scale * damage.percentage);
     endAttack(victim); // a hit cancels the victim's own attack
-    _registry.get_components<component::state>()[victim.entity]->state = component::player_state::HIT;
+    _registry.get_components<component::state>()[victim.entity]->current = component::player_state::HIT;
     victim.stateTimer = HITSTUN;
 }

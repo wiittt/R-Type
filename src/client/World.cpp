@@ -44,21 +44,42 @@ void World::setRockTexture(std::uint32_t id, const sf::Texture &texture)
     _textures[id] = &texture;
 }
 
-// skins: our character has the chosen skin, the others the first one
-// until the server sends the skin of each player
-std::size_t World::skinOf(const EntityInfo &info, uint8_t mySlot, std::size_t mySkin) const
+void World::setItemTexture(uint8_t kind, std::uint32_t id, const sf::Texture &texture)
+{
+    _itemTextures[kind] = id;
+    _textures[id] = &texture;
+}
+
+void World::setBombTexture(std::uint32_t id, const sf::Texture &texture)
+{
+    _bombTexture = id;
+    _textures[id] = &texture;
+}
+
+void World::setExplosionRadius(float radius)
+{
+    _explosionRadius = radius;
+}
+
+// skins: every player has the skin the server sends for his slot
+// ours is the one chosen on the selection screen, so it is right even before the server got it
+std::size_t World::skinOf(const EntityInfo &info, const std::unordered_map<uint8_t, std::size_t> &skins,
+    uint8_t mySlot, std::size_t mySkin) const
 {
     if (info.slot == mySlot)
         return mySkin;
-    return 0;
+    auto found = skins.find(info.slot);
+    if (found == skins.end())
+        return 0;
+    return found->second;
 }
 
 // top-left corner of what is drawn: the animation for a player, else the hitbox itself
-vec2 World::drawPosition(const EntityInfo &info, const SkinSprites &skins, std::size_t skin) const
+vec2 World::drawPosition(const EntityInfo &info, const SkinSprites &skins, std::size_t skin, bool falling) const
 {
     SpriteFrame frame;
 
-    if (info.type == EntityType::PLAYER && skins[skin].frameOf(info, frame))
+    if (info.type == EntityType::PLAYER && skins[skin].frameOf(info, frame, falling))
         return vec2{frame.topLeft.x, frame.topLeft.y};
     return vec2{info.x, info.y};
 }
@@ -66,6 +87,16 @@ vec2 World::drawPosition(const EntityInfo &info, const SkinSprites &skins, std::
 void World::applySnapshot(const Snapshot &snapshot, const SkinSprites &skins, uint8_t mySlot, std::size_t mySkin)
 {
     std::unordered_map<std::uint32_t, Tracked> next;
+    std::unordered_map<uint8_t, std::size_t> playerSkins;
+
+    // skins: the skin of each slot, a skin the client does not know is the first one
+    for (const PlayerInfo &player : snapshot.players) {
+        std::size_t skin = player.skin;
+
+        if (skin >= SKIN_COUNT)
+            skin = 0;
+        playerSkins[player.slot] = skin;
+    }
 
     for (const EntityInfo &info : snapshot.entities) {
         auto found = _entities.find(info.id);
@@ -98,15 +129,31 @@ void World::applySnapshot(const Snapshot &snapshot, const SkinSprites &skins, ui
         previous.initialized = tracked.smooth;
         tracked.previousHitbox = oldHitbox;
 
+        // fall: the server sends JUMP all the time in the air, going down means falling
+        // at the top of the jump it stays as it was, so the animation does not blink
+        if (!known || info.state != smashPacket::EntityState::JUMP)
+            tracked.falling = false;
+        else if (hitbox.y > oldHitbox.y + FALL_THRESHOLD)
+            tracked.falling = true;
+        else if (hitbox.y < oldHitbox.y - FALL_THRESHOLD)
+            tracked.falling = false;
+
         tracked.info = info;
-        tracked.skin = skinOf(info, mySlot, mySkin);
-        position.p = drawPosition(info, skins, tracked.skin);
+        tracked.skin = skinOf(info, playerSkins, mySlot, mySkin);
+        position.p = drawPosition(info, skins, tracked.skin, tracked.falling);
         next[info.id] = tracked;
     }
 
     // what the server no longer sends is gone (projectile that hit, rock that fell, player out)
-    for (const auto &[id, tracked] : _entities)
+    // bombs: a bomb that is gone exploded, its explosion is drawn where it was
+    for (const auto &[id, tracked] : _entities) {
+        if (tracked.info.type == EntityType::BOMB) {
+            Explosion explosion;
+            explosion.center = {tracked.info.x + tracked.info.width / 2.f, tracked.info.y + tracked.info.height / 2.f};
+            _explosions.push_back(explosion);
+        }
         _registry.kill_entity(_registry.entity_from_index(tracked.entity));
+    }
     _entities = std::move(next);
     _sinceSnapshot.restart();
 }
@@ -127,9 +174,11 @@ void World::fillSprite(const Tracked &tracked, const SkinSprites &skins, bool co
     sprite.visible = true;
 
     // players: the current image of their animation, blue while they shield
-    if (info.type == EntityType::PLAYER && skins[tracked.skin].frameOf(info, frame)) {
-        std::uint32_t id = SKIN_TEXTURE_BASE + static_cast<std::uint32_t>(tracked.skin) * TEXTURES_PER_SKIN
-            + static_cast<std::uint32_t>(frame.state);
+    if (info.type == EntityType::PLAYER && skins[tracked.skin].frameOf(info, frame, tracked.falling)) {
+        std::uint32_t animation = static_cast<std::uint32_t>(frame.state);
+        if (frame.falling)
+            animation = FALL_TEXTURE;
+        std::uint32_t id = SKIN_TEXTURE_BASE + static_cast<std::uint32_t>(tracked.skin) * TEXTURES_PER_SKIN + animation;
         float width = frame.size.x;
 
         // a negative width tells the drawing to mirror the image
@@ -145,20 +194,20 @@ void World::fillSprite(const Tracked &tracked, const SkinSprites &skins, bool co
         return;
     }
 
-    // rocks: their texture when the config has one
-    sprite.display_size = vec2{static_cast<float>(info.width), static_cast<float>(info.height)};
-    sprite.color = toColors(sf::Color::White);
-    if (info.type == EntityType::ROCK && _rockTexture != 0) {
-        sf::Vector2u size = _textures[_rockTexture]->getSize();
-
-        sprite.texture_id = _rockTexture;
-        sprite.source.top_left = vec2{0.f, 0.f};
-        sprite.source.size = vec2{static_cast<float>(size.x), static_cast<float>(size.y)};
-        sprite.layer = LAYER_ROCK;
+    // rocks, items and bombs: their texture when the config has one
+    if (info.type == EntityType::ROCK && fillTexture(sprite, _rockTexture, info, LAYER_ROCK))
         return;
+    if (info.type == EntityType::BOMB && fillTexture(sprite, _bombTexture, info, LAYER_PROJECTILE))
+        return;
+    if (info.type == EntityType::ITEM) {
+        // items: the slot of an item is its kind, its index in config/items.json
+        auto found = _itemTextures.find(info.slot);
+        if (found != _itemTextures.end() && fillTexture(sprite, found->second, info, LAYER_ITEM))
+            return;
     }
 
     // everything else: a colored rectangle of the size of its hitbox
+    sprite.display_size = vec2{static_cast<float>(info.width), static_cast<float>(info.height)};
     sprite.texture_id = component::DEFAULT_TEXTURE_ID;
     sprite.source.top_left = vec2{0.f, 0.f};
     sprite.source.size = vec2{1.f, 1.f};
@@ -172,10 +221,54 @@ void World::fillSprite(const Tracked &tracked, const SkinSprites &skins, bool co
     } else if (info.type == EntityType::ROCK) {
         sprite.color = toColors(sf::Color(130, 90, 50));
         sprite.layer = LAYER_ROCK;
+    } else if (info.type == EntityType::ITEM) {
+        sprite.color = toColors(sf::Color(230, 230, 230));
+        sprite.layer = LAYER_ITEM;
+    } else if (info.type == EntityType::BOMB) {
+        sprite.color = toColors(sf::Color(40, 40, 48));
+        sprite.layer = LAYER_PROJECTILE;
     } else if (info.state == smashPacket::EntityState::SHIELD) {
         sprite.color = toColors(shieldColor());
     } else {
         sprite.color = toColors(slotColor(info.slot, colorblind));
+    }
+}
+
+// a whole texture stretched on the hitbox, false if the texture is not loaded
+bool World::fillTexture(component::sprite &sprite, std::uint32_t id, const EntityInfo &info, int layer)
+{
+    auto found = _textures.find(id);
+
+    if (id == component::DEFAULT_TEXTURE_ID || found == _textures.end())
+        return false;
+    sf::Vector2u size = found->second->getSize();
+    sprite.texture_id = id;
+    sprite.source.top_left = vec2{0.f, 0.f};
+    sprite.source.size = vec2{static_cast<float>(size.x), static_cast<float>(size.y)};
+    sprite.display_size = vec2{static_cast<float>(info.width), static_cast<float>(info.height)};
+    sprite.color = toColors(sf::Color::White);
+    sprite.layer = layer;
+    return true;
+}
+
+// bombs: an orange ring that grows to the radius of the explosion and fades away
+void World::drawExplosions(sf::RenderWindow &window)
+{
+    std::erase_if(_explosions, [](const Explosion &explosion) {
+        return explosion.clock.getElapsedTime().asSeconds() >= EXPLOSION_TIME;
+    });
+    for (const Explosion &explosion : _explosions) {
+        float progress = explosion.clock.getElapsedTime().asSeconds() / EXPLOSION_TIME;
+        float radius = _explosionRadius * (0.3f + 0.7f * progress);
+        auto alpha = static_cast<std::uint8_t>(220.f * (1.f - progress));
+        sf::CircleShape ring(radius);
+
+        ring.setOrigin({radius, radius});
+        ring.setPosition(explosion.center);
+        ring.setFillColor(sf::Color(255, 170, 40, static_cast<std::uint8_t>(alpha / 2)));
+        ring.setOutlineColor(sf::Color(255, 230, 120, alpha));
+        ring.setOutlineThickness(6.f);
+        window.draw(ring);
     }
 }
 
@@ -244,5 +337,6 @@ void World::draw(sf::RenderWindow &window, const Hud &hud, const SkinSprites &sk
     for (const auto &[id, tracked] : _entities)
         fillSprite(tracked, skins, colorblind);
     drawItems(window);
+    drawExplosions(window);
     drawNames(window, hud, mySlot, colorblind);
 }

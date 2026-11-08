@@ -54,7 +54,7 @@ static smashPacket::EntityInfo makeEntityInfo(std::size_t id, smashPacket::Entit
 static smashPacket::EntityState characterState(const component::state &status, const component::velocity &vel,
     const component::grounded &ground)
 {
-    switch (status.state) {
+    switch (status.current) {
         case component::player_state::ATTACK:
             return smashPacket::EntityState::ATTACK;
         case component::player_state::SPECIAL_ATTACK:
@@ -66,7 +66,7 @@ static smashPacket::EntityState characterState(const component::state &status, c
         case component::player_state::IDLE:
             break;
     }
-    if (!ground.grounded)
+    if (!ground.on_ground)
         return smashPacket::EntityState::JUMP;
     if (vel.v.x != 0.F)
         return smashPacket::EntityState::RUN;
@@ -102,7 +102,7 @@ void SmashServer::sendSnapshot()
         smashPacket::PlayerInfo info;
 
         info.slot = player.slot;
-        info.lives = _rules.end == match_end::LIVES ? static_cast<uint8_t>(lives[player.entity]->lives) : 0;
+        info.lives = _rules.end == match_end::LIVES ? static_cast<uint8_t>(lives[player.entity]->count) : 0;
         info.damage = static_cast<uint16_t>(damages[player.entity]->percentage);
         info.skin = player.skin;
         info.heldItem = player.entity < held.size() && held[player.entity] ? held[player.entity]->kind

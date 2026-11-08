@@ -31,9 +31,13 @@
 #include "client/client.hpp"
 #include "engine/config/config_loader.hpp"
 #include "engine/render/camera.hpp"
+#include "game/items_config.hpp"
 
 // assets: the config shared with the server, read from the root of the repository
 constexpr const char *CONFIG_PATH = "config/engine.json";
+
+// items: the same items as the server, to know the texture of each kind
+constexpr const char *ITEMS_PATH = "config/items.json";
 
 // down: the stick must be pushed far down, so running with it a bit down does not drop the player
 constexpr float STICK_DOWN_DEADZONE = 60.f;
@@ -67,6 +71,7 @@ struct BackgroundLayer {
 struct WorldTextures {
     std::vector<BackgroundLayer> background;
     std::optional<sf::Texture> rock;
+    std::vector<std::optional<sf::Texture>> items;  // items: one per item of config/items.json, same index
 };
 
 // join the first room waiting for players, or create one if there is none
@@ -193,8 +198,9 @@ void drawBackground(sf::RenderWindow &window, const WorldTextures &textures, flo
     }
 }
 
-// one card per player with his percent and his lives
-void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, bool colorblind)
+// one card per player with his percent, his lives and the item he holds
+void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot, const WorldTextures &textures,
+    bool colorblind)
 {
     std::vector<PlayerHudInfo> hudPlayers;
 
@@ -204,6 +210,10 @@ void drawPlayersHud(sf::RenderWindow &window, Hud &hud, const Snapshot &snapshot
         info.percent = player.damage;
         info.lives = player.lives;
         info.color = slotColor(player.slot, colorblind);
+        // items: heldItem is the index of the item in config/items.json, NO_ITEM if he holds nothing
+        if (player.heldItem != smashPacket::NO_ITEM && player.heldItem < textures.items.size()
+            && textures.items[player.heldItem])
+            info.heldItem = &*textures.items[player.heldItem];
         hudPlayers.push_back(info);
     }
     hud.draw(window, hudPlayers);
@@ -306,6 +316,39 @@ std::optional<sf::Texture> loadTexture(const engine::asset_table &assets, const 
     return texture;
 }
 
+// items: the items of the server, none if the file is missing or broken
+items_config loadItems()
+{
+    try {
+        return items_loader::load_items(ITEMS_PATH);
+    } catch (const std::exception &error) {
+        std::cerr << error.what() << ", items are drawn as rectangles" << std::endl;
+    }
+    return items_config{};
+}
+
+// items: the texture of every item, at the index of the item in config/items.json, given to the world
+// bombs: the texture of the bomb item is also the one of the thrown bombs, its radius the one of the explosion
+void loadItemTextures(WorldTextures &textures, World &world, const items_config &items, const engine::asset_table &assets)
+{
+    textures.items.resize(items.items.size());
+    for (std::size_t kind = 0; kind < items.items.size(); kind++) {
+        const item_definition &item = items.items[kind];
+        std::uint32_t id = assets.id_of(item.texture);
+
+        if (item.effect == component::item_effect::BOMB)
+            world.setExplosionRadius(item.bomb.radius);
+        if (item.texture.empty())
+            continue;
+        textures.items[kind] = loadTexture(assets, item.texture, "this item is drawn as a rectangle");
+        if (!textures.items[kind])
+            continue;
+        world.setItemTexture(static_cast<uint8_t>(kind), id, *textures.items[kind]);
+        if (item.effect == component::item_effect::BOMB)
+            world.setBombTexture(id, *textures.items[kind]);
+    }
+}
+
 // background: the layers found in the asset table, repeated so they can scroll forever
 void loadBackground(WorldTextures &textures, const engine::asset_table &assets)
 {
@@ -383,6 +426,9 @@ int main(int ac, char **av)
     World world;
     if (worldTextures.rock)
         world.setRockTexture(config.assets.id_of("rock"), *worldTextures.rock);
+
+    // items: their textures, from config/items.json and the asset table
+    loadItemTextures(worldTextures, world, loadItems(), config.assets);
 
     // background: the animated scenery, behind every screen
     loadBackground(worldTextures, config.assets);
@@ -560,7 +606,7 @@ int main(int ac, char **av)
             hud.drawMessage(window, "Connection refused",
                 "Server full or match already started (Escape to quit)", sf::Color::Red);
         } else if (snapshot) {
-            drawPlayersHud(window, hud, *snapshot, colorblind);
+            drawPlayersHud(window, hud, *snapshot, worldTextures, colorblind);
             drawPhase(window, hud, *snapshot, colorblind);
             // player left: the message disappears after a few seconds
             if (leftSlot && leftClock.getElapsedTime().asSeconds() < LEFT_MESSAGE_TIME)

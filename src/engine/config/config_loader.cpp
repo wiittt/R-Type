@@ -161,7 +161,7 @@ auto config_loader::parse_config(std::string const &text) -> engine_config
             throw std::runtime_error("config root must be an object");
         }
         for (auto const &entry : root.items()) {
-            const auto *const found = std::ranges::find_if(SECTIONS,
+            auto const found = std::ranges::find_if(SECTIONS,
                 [&entry](section_entry const &sec) -> bool { return sec.name == entry.key(); });
 
             if (found == SECTIONS.end()) {
