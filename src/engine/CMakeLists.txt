@@ -11,8 +11,6 @@ add_library(engine_core STATIC
     ${PROJECT_SOURCE_DIR}/src/engine/render/camera.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/metrics/metrics.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/assets/asset_table.cpp
-    ${PROJECT_SOURCE_DIR}/src/game/item_systems.cpp
-    ${PROJECT_SOURCE_DIR}/src/game/items_config.cpp
 )
 add_library(smash::engine_core ALIAS engine_core)
 
