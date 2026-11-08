@@ -69,7 +69,7 @@ Every datagram is a 2-byte **sequence number** followed by one **message**:
 - The **sequence number** says in which order the sender sent its datagrams. See [Sequence numbers](#sequence-numbers).
 - The **opcode** says what the message is and how to read the rest.
 - The **payload** follows. Its layout is given for each message in [Messages](#6-messages). Many messages have no payload.
-- A datagram MUST be **3 to 1400 bytes**. 1400 stays under the usual 1500-byte MTU, so a datagram is never split by IP. The largest message (a full SNAPSHOT) is 1308 bytes, so 1310 bytes with its sequence number.
+- A datagram MUST be **3 to 1400 bytes**. 1400 stays under the usual 1500-byte MTU, so a datagram is never split by IP. The largest message (a full SNAPSHOT) is 1316 bytes, so 1318 bytes with its sequence number.
 
 Sizes, offsets and examples in the rest of this document are for the **message**: add the 2 bytes of the sequence number in front to get the datagram. Example: PLAYER_INPUT with RIGHT and JUMP held, as the 8th datagram of a client (number 7), is `07 00 20 06`.
 
@@ -108,14 +108,14 @@ Opcodes are grouped by range:
 | `0x03` | [DISCONNECT](#disconnect-0x03) | client → server | 1 | none |
 | `0x04` | [CONNECT_REJECT](#connect_reject-0x04) | server → client | 1 | none |
 | `0x05` | [PLAYER_LEFT](#player_left-0x05) | server → client | 2 | `slot` u8 |
-| `0x10` | [PLAYER_READY](#player_ready-0x10) | client → server | 1 | none |
+| `0x10` | [PLAYER_READY](#player_ready-0x10) | client → server | 1 or 2 | `skin` u8 (optional) |
 | `0x11` | [LIST_ROOMS](#list_rooms-0x11) | client → server | 1 | none |
 | `0x12` | [ROOM_LIST](#room_list-0x12) | server → client | 2 + 3 × rooms | room list |
 | `0x13` | [CREATE_ROOM](#create_room-0x13) | client → server | 1 | none |
 | `0x14` | [JOIN_ROOM](#join_room-0x14) | client → server | 2 | `roomId` u8 |
 | `0x15` | [LEAVE_ROOM](#leave_room-0x15) | client → server | 1 | none |
 | `0x20` | [PLAYER_INPUT](#player_input-0x20) | client → server | 2 | `buttons` u8 |
-| `0x30` | [SNAPSHOT](#snapshot-0x30) | server → client | 8 + 5 × players + 20 × entities | game state |
+| `0x30` | [SNAPSHOT](#snapshot-0x30) | server → client | 8 + 7 × players + 20 × entities | game state |
 | `0x40` | [PLAYER_DIED](#player_died-0x40) | server → client | 4 | `slot`, `killer`, `livesLeft` |
 
 ## 5. Session
@@ -183,6 +183,7 @@ WAITING ──► COUNTDOWN ──► FIGHTING ──► ROUND_OVER ──► FI
 - **WAITING:** players can join. Each player presses a key to send PLAYER_READY. The match starts when at least 2 players are in the room and all of them are ready.
 - **COUNTDOWN** (3 s, inputs ignored) then **FIGHTING:** nobody can join the room any more. `timeLeft` in SNAPSHOT gives the seconds left.
 - **Falling rocks** (arena event, FIGHTING only): every 4 s, a 50x50 ROCK entity appears just above the screen, at a random x over the stage, and falls. It hits the players it touches (+10 %, knocked away from the rock), then breaks on the first thing it touches: a player or the stage. A rock hit gives nobody the KO. The rocks still falling are removed when the match ends.
+- **Items** (FIGHTING only, if the server has an items file): items appear above the stage at random times and fall on it (ITEM entities). A player who touches one picks it up: a heal or a boost acts at once, a bomb is held (`heldItem` in SNAPSHOT) and ATTACK throws it (BOMB entity) instead of hitting. A KO makes the player lose its item and its boosts. Items and bombs are removed when the match ends. See [Items](../Engine/Items.md).
 - **ROUND_OVER:** not used yet, a match is one round.
 - **MATCH_OVER:** the match has a winner (`winner` in SNAPSHOT, `0xFF` for a draw). After 5 s the room goes back to WAITING, and players MUST send PLAYER_READY again for the next match.
 
@@ -274,10 +275,15 @@ Client → server. The player is ready to start the match. Only used in a room, 
 | Offset | Field | Type | |
 |---|---|---|---|
 | 0 | opcode | u8 | `0x10` |
+| 1 | `skin` | u8 | Optional. Character chosen by the player, 0 to 3 |
+
+- Without `skin`, or with a value over 3, the player keeps the skin it had (0 when it joins).
+- The skin only changes in WAITING: once the countdown has started, it is ignored.
+- The server sends it to every player in the SNAPSHOT (`skin` of the [Player](#player)), so each client draws the others with their own character.
 
 **Answer:** none. The match starts when every player of the room is ready (see [Match](#match)).
 
-Example: `10`
+Example: `10 02` (ready, skin 2)
 
 #### LIST_ROOMS (0x11)
 
@@ -402,11 +408,11 @@ Header:
 | 3 | `winner` | u8 | Slot of the round or match winner, `0xFF` if none |
 | 4 | `timeLeft` | u16 | Seconds left, rounded up: in COUNTDOWN, and in FIGHTING when the match has a time limit. `0xFFFF` otherwise |
 | 6 | `playerCount` | u8 | 0 to 4 |
-| 7 | players | 5 bytes × `playerCount` | See [Player](#player) |
-| 7 + 5 × `playerCount` | `entityCount` | u8 | 0 to 64 |
-| 8 + 5 × `playerCount` | entities | 20 bytes × `entityCount` | See [Entity](#entity) |
+| 7 | players | 7 bytes × `playerCount` | See [Player](#player) |
+| 7 + 7 × `playerCount` | `entityCount` | u8 | 0 to 64 |
+| 8 + 7 × `playerCount` | entities | 20 bytes × `entityCount` | See [Entity](#entity) |
 
-Size: `8 + 5 × playerCount + 20 × entityCount` bytes, at most 1308 bytes. The server never sends more than 64 entities in one SNAPSHOT.
+Size: `8 + 7 × playerCount + 20 × entityCount` bytes, at most 1316 bytes. The server never sends more than 64 entities in one SNAPSHOT.
 
 A player who has no life left is still in the players (for the HUD) but its character is no longer in the entities.
 
@@ -420,6 +426,8 @@ The score of one player, for the HUD. Offsets are from the start of the player.
 | +1 | `lives` | u8 | Lives left. Always 0 when the match has a time limit (lives are unlimited) |
 | +2 | `damage` | u16 | Damage in %. The higher it is, the further the player flies when hit |
 | +4 | `wins` | u8 | Rounds won in this match |
+| +5 | `skin` | u8 | Character chosen with [PLAYER_READY](#player_ready-0x10), 0 to 3 |
+| +6 | `heldItem` | u8 | Item the player holds: index of its definition in `config/items.json`, `0xFF` if none. Only bombs are held |
 
 ##### Entity
 
@@ -429,7 +437,7 @@ One thing to draw in the arena. Offsets are from the start of the entity.
 |---|---|---|---|
 | +0 | `id` | u32 | Unique while the entity exists. An id MAY be reused after the entity is destroyed |
 | +4 | `type` | u8 | [Entity type](#entity-type) |
-| +5 | `slot` | u8 | Slot of the player it is (PLAYER) or belongs to (PROJECTILE), `0xFF` if none |
+| +5 | `slot` | u8 | Slot of the player it is (PLAYER) or belongs to (PROJECTILE, BOMB). For an ITEM, index of its definition in `config/items.json`. `0xFF` if none |
 | +6 | `state` | u8 | [Entity state](#entity-state), used to pick the animation |
 | +7 | `facingLeft` | u8 | 1 if facing left, 0 if facing right |
 | +8 | `x` | f32 | Left side, in pixels |
@@ -437,13 +445,13 @@ One thing to draw in the arena. Offsets are from the start of the entity.
 | +16 | `width` | u16 | In pixels |
 | +18 | `height` | u16 | In pixels |
 
-Example: phase WAITING, 1 player (slot 0, 3 lives, 12 %, 0 wins) and 1 platform (id 0, at (240, 560), 800x60):
+Example: phase WAITING, 1 player (slot 0, 3 lives, 12 %, 0 wins, skin 0, no item) and 1 platform (id 0, at (240, 560), 800x60):
 
 ```
 30                                   SNAPSHOT
 00 00 FF FF FF                       WAITING, round 0, no winner, no timer
 01                                   1 player
-   00 03 0C 00 00                    slot 0, 3 lives, 12 %, 0 wins
+   00 03 0C 00 00 00 FF              slot 0, 3 lives, 12 %, 0 wins, skin 0, no item
 01                                   1 entity
    00 00 00 00                       id 0
    01 FF 00 00                       PLATFORM, no slot, IDLE, facing right
@@ -506,6 +514,8 @@ These are the keys of our client. Keys are chosen by the client and are not part
 | 1 | PLATFORM | Ground. The stage is solid. The smaller platform in the middle is one-way: characters jump through it from below, land on it from above, and drop through it with DOWN. Projectiles fly through it, rocks break on it |
 | 2 | PROJECTILE | A ranged attack. `slot` is the player who shot it |
 | 3 | ROCK | A falling rock (arena event). `slot` is `0xFF`. See [Match](#match) |
+| 4 | ITEM | An item on the ground. `slot` is the index of its definition in `config/items.json`, which gives its `texture`. A player who touches it picks it up |
+| 5 | BOMB | A thrown bomb. `slot` is the player who threw it. It explodes on a player or when its fuse ends |
 
 ### Entity state
 
@@ -595,3 +605,5 @@ What the server does today:
 | Match phases, winner, lives or time limit | Done, see [Match rules](../Server/Rules.md). One round per match: ROUND_OVER is not used yet |
 | PLAYER_DIED | Defined, not sent yet |
 | ROCK entities | Done: one every 4 s while FIGHTING |
+| Skins | Done: chosen with PLAYER_READY, sent back in SNAPSHOT |
+| ITEM and BOMB entities | Done: read from `config/items.json`, see [Items](../Engine/Items.md) |

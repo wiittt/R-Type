@@ -18,49 +18,14 @@
 #include <cstdint>
 #include "nlohmann/json.hpp"
 #include "engine/config/config_loader.hpp"
+#include "engine/config/json_helpers.hpp"
 
 using json = nlohmann::json;
 
 namespace {
-    //? Si la clé existe, écrase "target". Sinon la valeur par défaut reste.
-    void read_float(json const &section, std::string const &key, float &target)
-    {
-        if (!section.contains(key)) {
-            return;
-        }
-        if (!section.at(key).is_number()) {
-            throw std::runtime_error(key + " must be a number");
-        }
-        target = section.at(key).get<float>();
-        if (!std::isfinite(target)) {
-            throw std::runtime_error(key + " must be finite");
-        }
-    }
-
-    //? Section : doit être un objet, et ne contenir que les champs autorisés.
-    void check_section(json const &section, std::string const &name,
-        std::initializer_list<std::string_view> allowed)
-    {
-        if (!section.is_object()) {
-            throw std::runtime_error(name + " config must be an object");
-        }
-        for (auto const &entry : section.items()) {
-            if (std::ranges::find(allowed, std::string_view(entry.key())) == allowed.end()) {
-                throw std::runtime_error("unknown " + name + " field: " + entry.key());
-            }
-        }
-    }
-
-    //? Remplit une section et préfixe toute erreur par son nom.
-    template <typename Fn>
-    void parse_section(std::string const &name, json const &section, Fn &&fill)
-    {
-        try {
-            fill(section);
-        } catch (std::runtime_error const &e) {
-            throw std::runtime_error("Failed to parse " + name + " config: " + std::string(e.what()));
-        }
-    }
+    using engine::json_util::check_section;
+    using engine::json_util::parse_section;
+    using engine::json_util::read_float;
 
     auto physics_from_json(json const &section) -> physics_config
     {

@@ -12,6 +12,18 @@
 
 // Received packets
 
+// The skin after PLAYER_READY is optional: without it, or if it is not a known skin, the player keeps the
+// one it had. It can only change before the match, not during the countdown or the fight.
+static void readSkin(Player &player, engine::net::Packet &packet, smashPacket::MatchPhase phase)
+{
+    if (packet.getOffset() >= packet.getData().size() || phase != smashPacket::MatchPhase::WAITING)
+        return;
+    uint8_t skin = packet.decodeData<uint8_t>();
+
+    if (skin < smashPacket::SKIN_COUNT)
+        player.skin = skin;
+}
+
 void SmashServer::handlePackets()
 {
     std::deque<engine::net::Packet> packets = _roomQueue.popAllInQueue();
@@ -43,6 +55,7 @@ void SmashServer::handlePacket(engine::net::Packet &packet)
             removePlayer(clientId, "left");
             break;
         case smashPacket::OpCode::PLAYER_READY:
+            readSkin(player, packet, _phase);
             player.ready = true;
             break;
         case smashPacket::OpCode::PLAYER_INPUT:

@@ -18,6 +18,7 @@
 struct Player {
     uint8_t slot = 0;       // 0 to 3: color and place on the HUD
     bool ready = false;
+    uint8_t skin = 0;       // character chosen with PLAYER_READY, 0 to SKIN_COUNT - 1
     uint8_t buttons = 0;    // last PLAYER_INPUT, smashPacket::Button bitmask
     std::optional<uint16_t> lastInputSequence; // empty until its first PLAYER_INPUT in this room
     bool facingLeft = false;

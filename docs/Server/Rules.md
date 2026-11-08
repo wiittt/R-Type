@@ -9,12 +9,14 @@ Code: [rules.hpp](../../include/game/rules.hpp), [rules.cpp](../../src/game/rule
 ```sh
 ./r-type_server                         # port 4242, rules from config/rules.json
 ./r-type_server 4242 my_rules.json      # another rules file
+./r-type_server 4242 my_rules.json my_items.json   # and another items file
 ./r-type_server --help                  # usage
 ```
 
-- The port must be a whole number from 1 to 65535: `70000`, `42abc`, `-1` or an empty string are refused. At most two arguments are accepted.
+- The port must be a whole number from 1 to 65535: `70000`, `42abc`, `-1` or an empty string are refused. At most three arguments are accepted.
 - A wrong argument stops the server with exit code 84 and prints the usage.
 - Without a second argument, the server reads `config/rules.json`. If that file does not exist, it uses the default rules.
+- Without a third argument, the server reads `config/items.json` (format in [Items](../Engine/Items.md)). If that file does not exist, the fights have no items.
 - A file given on the command line must exist.
 - An invalid file stops the server with exit code 84 and an error that names the wrong key.
 
