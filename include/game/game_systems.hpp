@@ -27,6 +27,7 @@
         sparse_array<component::boost> const &);
 
     //? "Bas" appuyé en étant au sol : l'entité ignore les plateformes traversables un court instant.
+    //? Rien en HIT ni en SHIELD.
     void drop_input_system(registry &,
         sparse_array<component::input_actions> const &,
         sparse_array<component::state> const &,

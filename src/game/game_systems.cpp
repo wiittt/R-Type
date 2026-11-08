@@ -77,7 +77,10 @@ void drop_input_system(registry & /*reg*/,
     sparse_array<component::drop_through> &drops)
 {
     for (auto &&[input, status, ground, drop] : zipper(inputs, states, grounds, drops)) {
-        if (status.state == component::player_state::HIT || !input.down || !ground.grounded) {
+        bool const busy = status.state == component::player_state::HIT
+            || status.state == component::player_state::SHIELD;
+
+        if (busy || !input.down || !ground.grounded) {
             continue;
         }
         drop.time_left = component::DEFAULT_DROP_TIME;
