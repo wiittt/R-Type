@@ -81,8 +81,11 @@ void SmashServer::applyInputs()
 
         if (input.left != input.right && idle)
             player.facingLeft = input.left; // no turning during attack, hit or shield
-        if (input.attack && !player.attackHeld && idle)
-            startAttack(player);
+        if (input.attack && !player.attackHeld && idle) {
+            // holding a bomb: ATTACK throws it instead of hitting
+            if (!throw_held_item(_registry, player.entity, player.facingLeft, _items.config()))
+                startAttack(player);
+        }
         else if (input.special && !player.specialHeld && idle)
             startSpecial(player);
         player.attackHeld = input.attack;

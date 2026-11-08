@@ -90,6 +90,7 @@ void SmashServer::endMatch()
 {
     _winner = findWinner();
     removeRocks();
+    item_spawner::clear(_registry); // items on the ground, bombs and held items
     _phaseTimer = RESULTS_TIME;
     _phase = smashPacket::MatchPhase::MATCH_OVER;
     if (_winner == smashPacket::NO_SLOT)
@@ -114,10 +115,12 @@ void SmashServer::resetPlayers()
 {
     auto &lives = _registry.get_components<component::lives>();
 
+    item_spawner::clear(_registry);
     for (auto &entry : _players) {
         Player &player = entry.second;
 
         removeProjectiles(player.entity);
+        loseItems(player);
         _registry.remove_component<component::eliminated>(registry::entity_from_index(player.entity));
         placeAtSpawn(player);
         player.kos = 0;
@@ -131,6 +134,7 @@ void SmashServer::onKnockOut(Player &player)
     entity_t character = registry::entity_from_index(player.entity);
     bool fighting = _phase == smashPacket::MatchPhase::FIGHTING;
 
+    loseItems(player);
     if (fighting && _rules.end == match_end::TIMER) {
         player.falls += 1;
         for (auto &entry : _players) {

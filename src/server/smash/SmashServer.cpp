@@ -12,9 +12,11 @@
 #include "engine/ecs/timer.hpp"
 
 game_rules SmashServer::s_rules{}; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): written by main only
+items_config SmashServer::s_items{}; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): written by main only
 
 SmashServer::SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network)
-    : _roomQueue(roomQueue), _network(network), _rules(s_rules)
+    : _roomQueue(roomQueue), _network(network), _rules(s_rules),
+      _items(s_items, item_area{STAGE_POS.x, STAGE_POS.x + STAGE_SIZE.x, ITEM_SPAWN_Y}, std::random_device{}())
 {
     physics_config physics;
 
@@ -28,6 +30,11 @@ SmashServer::SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQue
 void SmashServer::setRules(const game_rules &rules)
 {
     s_rules = rules;
+}
+
+void SmashServer::setItems(const items_config &items)
+{
+    s_items = items;
 }
 
 // Game loop
@@ -49,6 +56,7 @@ void SmashServer::run()
                 applyKnockOuts();
                 updateCombat(dt);
                 updateRocks(dt);
+                updateItems(dt);
             }
             updateMatch(dt * static_cast<float>(steps));
             sendSnapshot();
