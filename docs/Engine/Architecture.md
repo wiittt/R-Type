@@ -9,7 +9,7 @@ flowchart TB
         S[r-type_server]
         C[r-type_client]
     end
-    G[smash_game: game components, input system, registration]
+    G[smash_game: game components, input system, registration, items]
     P[smash_protocol: opcodes, snapshot]
     subgraph engine[Engine]
         N[engine_network: Asio]
@@ -34,7 +34,7 @@ flowchart TB
 | `engine_core` | registry, sparse_array, zipper, timer, physics systems, config loader, draw list | nothing (nlohmann_json is private) |
 | `engine_network` | Asio encapsulation, packets | `engine_core`, Asio |
 | `engine_render` | SFML encapsulation (client) | `engine_core`, SFML |
-| `smash_game` | game components, `input_system`, registration, match rules file ([Rules](../Server/Rules.md)) | `engine_core` (nlohmann_json is private) |
+| `smash_game` | game components, `input_system`, registration, match rules file ([Rules](../Server/Rules.md)), items ([Items](Items.md)) | `engine_core` (nlohmann_json is private) |
 
 Build only what you need: `cmake -DBUILD_CLIENT=OFF ..` builds the server without SFML.
 

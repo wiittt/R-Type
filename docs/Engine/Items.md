@@ -25,34 +25,25 @@ Any unknown field, wrong type or out-of-range value makes `items_loader::load_it
 - `pickup_system` (registered by `register_physics_systems`): a living player overlapping an item takes it; the item is destroyed and the effect applied. A second pickup of the same boost refreshes it.
 - `boost_system` counts boosts down; `input_system` multiplies run/jump speed while a boost is active.
 
-## Server integration (3 lines)
+## Server
 
-```cpp
-// main: after rules
-items_config items = items_loader::load_items("config/items.json");   // pass it to the room like the rules
+Done in [HandleItems.cpp](../../src/server/smash/HandleItems.cpp). The command line is in [Match rules](../Server/Rules.md#starting-the-server).
 
-// SmashServer constructor
-_items(items, item_area{STAGE_POS.x, STAGE_POS.x + STAGE_SIZE.x, -100.F}, std::random_device{}())
-
-// game loop, next to the rocks
-if (_phase == smashPacket::MatchPhase::FIGHTING) _items.update(_registry, dt);
-// when a fight ends / players are reset (where removeProjectiles is called)
-item_spawner::clear(_registry);
-```
-
-Snapshot: add `ITEM` at the END of `EntityType`, and in `sendSnapshot`:
-
-```cpp
-for (auto &&[id, pos, col, thing] : indexed_zipper(positions, colliders, world.get_components<component::item>())) {
-    auto info = makeEntityInfo(id, smashPacket::EntityType::ITEM, pos.p + col.offset, col.size);
-    info.slot = thing.kind;   // for an ITEM, `slot` is the index of the definition in items.json
-    snapshot.entities.push_back(info);
-}
-```
+| When | What the server does |
+| --- | --- |
+| Start | Reads `config/items.json`, or the file given as 3rd argument. No file: no items |
+| Every tick of a fight | `item_spawner::update`: new items above the stage (`ITEM_SPAWN_Y`), anywhere between its two ends |
+| ATTACK pressed while idle | `throw_held_item` throws the held bomb. Nothing held: normal attack |
+| After the systems | `take_explosions`: each player caught is hit with `hitPlayer`, the KO goes to the thrower |
+| KO | The player loses its held item and its boosts |
+| End of the match, new match | `item_spawner::clear` |
+| SNAPSHOT | `ITEM` entities (`slot` = index in `items.json`), `BOMB` entities (`slot` = thrower) and the `heldItem` of each player. See [Protocol](../Protocol/Protocol.md#entity-type) |
 
 ## Client
 
 Load the same `items.json`. For an `ITEM` entity, `items[entity.slot]` gives the texture name; `asset_table::id_of(name)` gives the texture id (placeholder if unknown). Draw a plain rectangle if `texture` is empty.
+
+A `BOMB` entity has no index: draw it with the texture of the `bomb` item. The `heldItem` of each player in the SNAPSHOT is the item it holds (`0xFF`: none), to show it on the HUD or in its hand.
 
 ## Bombs (held and thrown items)
 
@@ -61,22 +52,6 @@ A `bomb` item is not applied on pickup: the player **holds** it (one at a time; 
 Extra fields for `"effect": "bomb"` (all optional, an error on any other effect): `throw_speed` (500 px/s), `radius` (120 px), `damage` (20 %), `knockback` (600 px/s), `knockback_scale` (10 px/s per %), `bounce` (0.5, share of speed kept per bounce, 0 to 1), `fuse` (4 s).
 
 The game layer never touches server state: an explosion adds one `explosion_hit` per player in the radius to a log, and the server applies it with its own `hitPlayer`.
-
-```cpp
-// applyInputs: ATTACK pressed while idle
-if (!throw_held_item(_registry, player.entity, player.facingLeft, _items.config()))
-    startAttack(player);                       // not holding a bomb: normal attack
-
-// updateCombat (after run_systems), next to updateProjectiles
-for (auto const &hit : take_explosions(_registry))
-    for (auto &entry : _players)
-        if (entry.second.entity == hit.victim)
-            hitPlayer(entry.second, hit.box, hit.toward_left, slotOf(hit.owner));
-```
-
-Snapshot: add `BOMB` at the END of `EntityType`, and send every entity that has a `component::bomb` (position + collider, like `ITEM`; `slot` = `slotOf(owner)`). The client draws it as an item (rectangle if no texture). The held item is not shown in the HUD yet (it would need a field in `PlayerInfo`).
-
-`item_spawner::clear` also removes bombs and held items: call it at the end of a fight.
 
 ## Notes
 
