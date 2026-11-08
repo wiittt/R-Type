@@ -29,14 +29,14 @@ A game that does not use the Smash rules can call `register_engine_components` a
 
 ## Systems (execution order)
 
-Systems 6 to 12 belong to the engine (`register_engine_systems`); the others to the game layer (`game/game_systems.hpp`).
+Systems 6 to 13 belong to the engine (`register_engine_systems`); the others to the game layer (`game/game_systems.hpp`).
 
 | # | System | Reads | Writes |
 | --- | --- | --- | --- |
 | 1 | `snapshot_system` | `position` | `previous_position` (render interpolation) |
 | 2 | `boost_system` | `boost` | counts the boosts down |
 | 3 | `bomb_prepare_system` | `velocity` | `bomb.prev_velocity` (before gravity and collisions) |
-| 4 | `input_system` | `input_actions`, `move_stats`, `state`, `grounded`, `boost` | `velocity` (x, and jump impulse on y) |
+| 4 | `input_system` | `input_actions`, `move_stats`, `state`, `grounded`, `boost`, `jump_state` | `velocity` (x, jumps, short hop, fast fall), `jump_state` |
 | 5 | `drop_input_system` | `input_actions`, `state`, `grounded` | `drop_through` |
 | 6 | `drop_through_system` | | counts `drop_through.time_left` down |
 | 7 | `gravity_system` | `gravity_scale`, resource `physics_config` | `velocity.y` (capped by `max_fall_speed`) |
@@ -68,6 +68,27 @@ Holding "down" on the ground gives the entity a `drop_through` of 0.2 s: it igno
 ## Knockback and control
 
 `input_system` moves the horizontal velocity toward the wanted speed by `accel` (60000 px/s², almost instant). A launched character (|vx| > `run_speed`), a character gliding in the air with no key pressed, or a character in `HIT` slows down by `drag` (1200 px/s²) instead: a knockback decays smoothly and is never cancelled by the input. In `HIT` there is no control at all.
+
+## Jumps
+
+`input_system` handles the jump with the `jump_state` component (written only by this system). `move_stats.max_jumps` is the number of jumps (2 by default: one from the ground, one in the air). Constants are in `components/components.hpp`.
+
+- **Press, not hold**: one press of `jump` is one jump (`jump_state.was_held` detects the rising edge).
+- **Multi-jump**: the ground jump uses the full `jump_speed`; each air jump uses `AIR_JUMP_MULT` (0.85) of it. Jumps are refilled while `grounded`. Leaving the ground without jumping uses up the ground jump.
+- **Coyote time** (`COYOTE_TIME`, 0.1 s): the ground jump stays available right after leaving a platform.
+- **Jump buffer** (`JUMP_BUFFER_TIME`, 0.1 s): a press made just before landing is kept and played on landing.
+- **Variable height**: releasing `jump` while rising from a jump caps `velocity.y` at `SHORT_HOP_RATIO` (0.5) of `jump_speed`. A knockback is never cut (`jump_state.rising` is only set by a jump).
+- **Fast fall**: holding `down` in the air while falling raises `velocity.y` to at least `FAST_FALL_SPEED` (1400 px/s).
+- `HIT` and `SHIELD` still block the control; the timers keep running.
+- A character needs `jump_state` (and `move_stats`) in addition to the actor components, otherwise `input_system` skips it.
+
+## Hitstop (freeze)
+
+`registry::freeze(seconds)` freezes the simulation: while it lasts, `run_systems` still runs every system but `dt()` is 0, so nothing moves, falls or counts down (gravity, positions, `lifetime`, `drop_through`, jump timers). Several calls keep the longest one. `registry::frozen()` tells if a freeze is active.
+
+Usage: call `freeze` when a hit connects (about 0.05 s, longer for a strong hit or a KO). The server sends unchanged positions, so the client shows the freeze with no extra code.
+
+Game timers (attack duration, hitstun, rocks, items) must use `registry::dt()` and not the raw tick `dt`, or they keep running during the freeze.
 
 ## KO
 

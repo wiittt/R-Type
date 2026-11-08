@@ -6,6 +6,7 @@
 */
 
 
+#include <algorithm>
 #include "engine/ecs/registry.hpp"
 
 /* ENTITY
@@ -78,12 +79,25 @@ void registry::apply_commands() {
 }
 
 void registry::run_systems(float delta) {
-    _dt = delta;
+    if (_freeze_left > 0.F) {
+        _freeze_left = std::max(0.F, _freeze_left - delta);
+        _dt = 0.F;
+    } else {
+        _dt = delta;
+    }
 
     for (auto &system : _systems) {
         system(*this);
         apply_commands();
     }
+}
+
+void registry::freeze(float seconds) {
+    _freeze_left = std::max(_freeze_left, seconds);
+}
+
+auto registry::frozen() const -> bool {
+    return _freeze_left > 0.F;
 }
 
 void registry::run_render_systems(float interpolation) {

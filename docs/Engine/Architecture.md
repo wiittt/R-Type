@@ -2,6 +2,7 @@
 
 The rule: **the game depends on the engine, never the other way round.**
 The engine knows nothing about players, lives, damage or Smash rules.
+Why the engine is built this way: [Technical choices](TechnicalChoices.md).
 
 ```mermaid
 flowchart TB
@@ -44,7 +45,7 @@ Build only what you need: `cmake -DBUILD_CLIENT=OFF ..` builds the server withou
 | ------- | ------------ |
 | `engine/components/components.hpp` | `position`, `velocity`, `gravity_scale`, `grounded`, `collider`, `solid`, `one_way`, `drop_through`, `hit_box`, `owner`, `touches`, `lifetime` |
 | `engine/render/render_components.hpp` | `sprite`, `previous_position` |
-| `components/components.hpp` (game) | `state`, `lives`, `damage`, `arena_bounds`, `input_actions`, `move_stats` |
+| `components/components.hpp` (game) | `state`, `lives`, `damage`, `arena_bounds`, `input_actions`, `move_stats`, `jump_state` |
 
 `components/components.hpp` includes the engine headers, so game code can include that single file.
 
@@ -54,22 +55,22 @@ Build only what you need: `cmake -DBUILD_CLIENT=OFF ..` builds the server withou
 | ---------- | ------- | ------ |
 | `register_engine_components` | engine | registers the generic components |
 | `register_snapshot_system` | engine | `position` -> `previous_position`, once per tick |
-| `register_engine_systems` | engine | gravity, collisions, position, lifetime, hit report |
+| `register_engine_systems` | engine | gravity, collisions, position, hit report, lifetime |
 | `register_components` | game | engine components + game components |
 | `register_physics_systems` | game | snapshot, **input**, **drop input**, then the engine systems |
 
 Systems run in the order they are added. The order of `register_physics_systems` is:
 
 1. snapshot (must run before anything moves an entity)
-2. input (horizontal velocity, jump)
+2. input (horizontal velocity, jumps, short hop, fast fall)
 3. drop input ("down" on the ground starts a drop-through)
 4. drop_through (timer countdown)
 5. gravity
 6. move and collide (solids)
 7. one-way platforms
 8. position (entities without a collider)
-9. lifetime
-10. hit report
+9. hit report
+10. lifetime
 
 Game systems (combat, rocks, rounds) are added **after** `register_physics_systems`.
 

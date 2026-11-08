@@ -116,7 +116,13 @@ class registry {
 
         void apply_commands();
 
+        //? Un tick : dt() = delta, ou 0 pendant un gel (freeze). Les systèmes tournent quand même
+        //? (entrées, rapports de touches) mais rien ne bouge ni ne décompte : c'est le hitstop.
         void run_systems(float delta);
+
+        //? Gèle la simulation 'seconds' secondes (hitstop). Plusieurs appels : garde le plus long.
+        void freeze(float seconds);
+        [[nodiscard]] auto frozen() const -> bool;
 
         void run_render_systems(float interpolation);
 
@@ -178,6 +184,7 @@ class registry {
         std::vector<std::function<void(registry &)>> _render_systems;
         std::vector<std::function<void(registry &)>> _command_list;
         float _dt = 0.F;
+        float _freeze_left = 0.F; // s de gel restantes
         float _alpha = 0.F;
         resources _resources;
 };
