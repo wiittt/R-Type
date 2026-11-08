@@ -17,6 +17,8 @@
 #include "engine/ecs/registry.hpp"
 #include "engine/math/vec2.hpp"
 #include "engine/network/NetworkServer.hpp"
+#include "game/item_systems.hpp"
+#include "game/items_config.hpp"
 #include "game/rules.hpp"
 #include "protocol/Protocol.hpp"
 #include "server/smash/Player.hpp"
@@ -69,11 +71,16 @@ class SmashServer {
         static constexpr float ROCK_KNOCKBACK = 300.F;
         static constexpr float ROCK_KNOCKBACK_SCALE = 5.F;
 
+        // Items (config/items.json): they appear above the stage and fall on it
+        static constexpr float ITEM_SPAWN_Y = -100.F;
+
         // roomQueue: packets the RoomManager gives to this room. Answers go out through network.
         SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network);
 
         // Rules of the rooms created from now on: main sets them once, before the first room
         static void setRules(const game_rules &rules);
+        // Items of the rooms created from now on: same, an empty list means no items
+        static void setItems(const items_config &items);
 
         void run();
         void stop();
@@ -122,6 +129,10 @@ class SmashServer {
         void updateProjectiles();
         void removeProjectiles(std::size_t ownerEntity);
 
+        // Items: spawn, explosions, lost on a KO (HandleItems.cpp)
+        void updateItems(float dt);
+        void loseItems(Player &player);
+
         void updateRocks(float dt);
         void spawnRock();
         void removeRocks();
@@ -143,6 +154,7 @@ class SmashServer {
         uint16_t timeLeft() const;
 
         static game_rules s_rules; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): written by main only
+        static items_config s_items; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): written by main only
 
         registry _registry; // only used by the game thread
 
@@ -158,6 +170,7 @@ class SmashServer {
         uint8_t _round = 0;
         uint8_t _winner = smashPacket::NO_SLOT;
         float _rockTimer = 0.F;
+        item_spawner _items; // spawns the items of a fight, keeps their definitions for the throws
         std::mt19937 _random{std::random_device{}()};
 };
 

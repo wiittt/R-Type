@@ -35,6 +35,37 @@
         struct spawn_point   { vec2 p; };                // px, où le joueur réapparaît après un KO
         struct eliminated    {};                         // marqueur : plus de vies, ne joue plus
 
+        //? Objets ramassables (powerups). 'kind' = index de la définition dans items.json.
+        enum class item_effect : std::uint8_t { HEAL, SPEED, JUMP, BOMB };
+        struct item {
+            item_effect effect = item_effect::HEAL;
+            float value = 0.F;    // HEAL : % retirés ; SPEED / JUMP : multiplicateur
+            float duration = 0.F; // s, boosts seulement
+            std::uint8_t kind = 0;
+        };
+        //? Objet tenu par un joueur (un seul à la fois) : 'kind' = index dans items.json.
+        //? ATTACK le lance au lieu de frapper (throw_held_item).
+        struct held_item { std::uint8_t kind = 0; };
+        //? Bombe lancée : rebondit sur le décor, explose au contact d'un joueur ou quand la mèche finit.
+        struct bomb {
+            std::size_t owner = 0;     // id de l'entité qui l'a lancée
+            float fuse_left = 0.F;     // s avant l'explosion seule
+            float arm_left = 0.F;      // s pendant lesquelles son lanceur ne la déclenche pas
+            float radius = 0.F;        // px
+            float damage = 0.F;        // %
+            float knockback = 0.F;     // px/s à 0 %
+            float knockback_scale = 0.F;
+            float bounce = 0.F;        // 0 à 1 : part de la vitesse gardée à chaque rebond
+            vec2 prev_velocity;        // vitesse au début du tick (avant les collisions)
+        };
+        //? Boosts actifs d'un joueur : multiplicateur actif tant que 'left' > 0.
+        struct boost {
+            float speed_mult = 1.F;
+            float speed_left = 0.F;
+            float jump_mult  = 1.F;
+            float jump_left  = 0.F;
+        };
+
         //? Inputs
         struct input_actions {
             bool left = false, right = false, down = false;

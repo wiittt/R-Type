@@ -1,0 +1,45 @@
+{
+    "spawn": {
+        "interval_min": 10,
+        "interval_max": 20,
+        "max_active": 2,
+        "lifetime": 15
+    },
+    "items": [
+        {
+            "name": "heal",
+            "effect": "heal",
+            "value": 30,
+            "texture": "heal_texture",
+            "weight": 2
+        },
+        {
+            "name": "speed",
+            "effect": "speed",
+            "value": 1.5,
+            "duration": 8,
+            "texture": "speed_texture"
+        },
+        {
+            "name": "jump",
+            "effect": "jump",
+            "value": 1.4,
+            "duration": 8,
+            "texture": "jump_texture"
+        },
+        {
+            "name": "bomb",
+            "effect": "bomb",
+            "texture": "bomb",
+            "width": 24,
+            "height": 24,
+            "throw_speed": 500,
+            "radius": 120,
+            "damage": 20,
+            "knockback": 600,
+            "knockback_scale": 10,
+            "bounce": 0.5,
+            "fuse": 4
+        }
+    ]
+}

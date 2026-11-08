@@ -1,8 +1,10 @@
-# The Smash rules on top of the engine: game components, input system, registration, match rules.
+# The Smash rules on top of the engine: game components, input system, registration, match rules, items.
 # Depends on engine_core only (no SFML, no Asio): the server links it as is.
 add_library(smash_game STATIC
     ${PROJECT_SOURCE_DIR}/src/game/game_systems.cpp
     ${PROJECT_SOURCE_DIR}/src/game/rules.cpp
+    ${PROJECT_SOURCE_DIR}/src/game/item_systems.cpp
+    ${PROJECT_SOURCE_DIR}/src/game/items_config.cpp
 )
 add_library(smash::game ALIAS smash_game)
 
