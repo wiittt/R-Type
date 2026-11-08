@@ -1,6 +1,6 @@
 # Match rules
 
-The rules of a match (gravity, lives, how the match ends) are read from a JSON file when the server starts. Every room created afterwards uses them.
+The rules of a match (gravity, lives, how the match ends, arena) are read from a JSON file when the server starts. Every room created afterwards uses them.
 
 Code: [rules.hpp](../../include/game/rules.hpp), [rules.cpp](../../src/game/rules.cpp) (file loading), [HandleMatch.cpp](../../src/server/smash/HandleMatch.cpp) (match flow)
 
@@ -27,7 +27,8 @@ Code: [rules.hpp](../../include/game/rules.hpp), [rules.cpp](../../src/game/rule
     "gravity": 2000,
     "lives": 3,
     "mode": "lives",
-    "time_limit": 180
+    "time_limit": 180,
+    "arena": "classic"
 }
 ```
 
@@ -37,10 +38,26 @@ Code: [rules.hpp](../../include/game/rules.hpp), [rules.cpp](../../src/game/rule
 | `lives` | integer | 3 | 1 to 99 | `lives` mode |
 | `mode` | string | `"lives"` | `"lives"` or `"timer"` | |
 | `time_limit` | number (s) | 180 | 1 to 3600 | `timer` mode |
+| `arena` | string | `"classic"` | `"classic"` or `"twin"` (see [Arenas](#arenas)) | both modes |
 
 - A missing field keeps its default value.
 - An unknown field is an error, so a typo is never ignored silently.
 - A field of the other mode is allowed and ignored (for example `time_limit` in `lives` mode), so switching mode only means changing `mode`.
+
+## Arenas
+
+An arena is a solid stage and one-way platforms above it, defined in [arenas.hpp](../../include/game/arenas.hpp). Positions are in px, in the 1280x720 window of the client.
+
+| Name | Stage (x, y, width × height) | One-way platforms |
+| --- | --- | --- |
+| `classic` | 240, 560, 800 × 60 | one in the middle: 490, 410, 300 × 20 |
+| `twin` | 290, 560, 700 × 60 | two, one on each side: 340, 400 and 720, 400, both 220 × 20 |
+
+What depends on the arena: the platforms sent in the SNAPSHOT, the spawn points (the stage is split in 4 columns, one per slot, and characters drop from y = 300), and where rocks and items fall (anywhere above the stage). The knock-out box is the same for every arena.
+
+The client needs nothing: it draws the PLATFORM entities of the SNAPSHOT.
+
+To add an arena, add its platforms and a line to `ARENAS` in `arenas.hpp`: the rules file accepts its name at once. Keep the top of each platform less than 200 px above the top of the stage: a jump goes about 200 px high with the default gravity.
 
 ## Modes
 
