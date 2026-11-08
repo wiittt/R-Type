@@ -51,6 +51,7 @@ Shared by the engine, the server and the client. No SFML types. Namespace `compo
 | `owner` | `std::size_t id` | Entity that owns this one (e.g. who fired the projectile) |
 | `touches` | `std::vector<std::size_t> victims` | Rewritten every tick by `hit_report_system` (see `Physics.md`) |
 | `lifetime` | `float live_time` | Seconds before the entity is destroyed |
+| `charge` | `bool held`, `float time`, `float max_time` (default 1) | Charge of an action. `time` grows while `held` (`charge_system`); the game resets it. See `Physics.md` |
 | `state` | `player_state current` | Current action |
 | `lives` | `int count` (default 3) | Remaining lives |
 | `damage` | `float percentage` | Accumulated damage in % |
@@ -72,7 +73,8 @@ The damage and knockback fields of `hit_box` are game data that stayed in the en
 | `spawn_point` | `vec2 p` | Where the character respawns after a KO |
 | `eliminated` | (marker) | No life left: the character no longer answers inputs |
 | `input_actions` | `left`, `right`, `down`, `jump`, `attack`, `special`, `shield` (bool) | Player intentions for this tick |
-| `move_stats` | `run_speed` (400), `jump_speed` (900), `accel` (60000), `drag` (1200) | Movement parameters in px/s and px/s² |
+| `move_stats` | `run_speed` (400), `jump_speed` (900), `accel` (60000), `drag` (1200), `max_jumps` (2) | Movement parameters in px/s and px/s². `max_jumps` = 1 disables the double jump |
+| `jump_state` | `jumps_left`, `was_held`, `rising`, `coyote_left`, `buffer_left` | Jump bookkeeping, written only by `input_system` (see `Physics.md`) |
 | `item` | `effect`, `value`, `duration`, `kind` | A pickable item on the ground. `effect`: `HEAL`, `SPEED`, `JUMP`, `BOMB` |
 | `held_item` | `kind` | Item held by a player (a bomb), thrown by the attack button |
 | `boost` | `speed_mult`, `speed_left`, `jump_mult`, `jump_left` | Active speed and jump boosts (multiplier valid while `*_left` > 0) |

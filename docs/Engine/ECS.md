@@ -80,9 +80,11 @@ int main()
 | `apply_commands()` | Runs the queued commands. Called automatically after each system |
 | `add_system<Cs...>(f)` | Registers an update system. `f(registry&, sparse_array<Cs>&...)` |
 | `add_render_system<Cs...>(f)` | Same signature, run by `run_render_systems(alpha)` |
-| `run_systems(dt)` | Runs update systems in registration order, stores `dt` |
+| `run_systems(dt)` | Runs update systems in registration order, stores `dt` (0 while frozen) |
+| `freeze(seconds)` | Hitstop: for that duration `run_systems` still runs but `dt()` is 0. Keeps the longest of several calls |
+| `frozen()` | True while a freeze is active |
 | `run_render_systems(alpha)` | Runs render systems in registration order, stores `alpha` |
-| `dt()` / `alpha()` | Delta time of the last `run_systems` / interpolation factor of the last `run_render_systems` |
+| `dt()` / `alpha()` | Delta time of the last `run_systems` (0 during a freeze) / interpolation factor of the last `run_render_systems` |
 | `set_resource<T>(args...)` | Builds a `T` in place and stores it. Returns `T&` |
 | `get_resource<T>()` | Returns `T&`. Throws `std::out_of_range` if absent |
 | `has_resource<T>()` | True if a `T` is stored |
