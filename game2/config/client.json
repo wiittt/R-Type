@@ -1,0 +1,16 @@
+{
+    "camera": {"margin": 24, "min_width": 800, "max_width": 1920, "follow_speed": 6},
+    "input_bindings": {"left": "Left", "right": "Right", "jump": "Up", "down": "Down", "attack": "Space"},
+    "assets": {
+        "textures": [
+            {"name": "p1_idle", "id": 1, "path": "assets/sprites/perso_1/idle.png"},
+            {"name": "p1_run", "id": 2, "path": "assets/sprites/perso_1/run.png"},
+            {"name": "p2_idle", "id": 3, "path": "assets/sprites/perso_2/idle.png"},
+            {"name": "p2_run", "id": 4, "path": "assets/sprites/perso_2/run.png"},
+            {"name": "p3_idle", "id": 5, "path": "assets/sprites/perso_3/idle.png"},
+            {"name": "p3_run", "id": 6, "path": "assets/sprites/perso_3/run.png"},
+            {"name": "p4_idle", "id": 7, "path": "assets/sprites/perso_4/idle.png"},
+            {"name": "p4_run", "id": 8, "path": "assets/sprites/perso_4/run.png"}
+        ]
+    }
+}
