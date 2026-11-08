@@ -22,6 +22,7 @@
 #include "client/Controls.hpp"
 #include "client/Hud.hpp"
 #include "client/Input.hpp"
+#include "client/ScreenShake.hpp"
 #include "client/Screens.hpp"
 #include "client/SnapshotSounds.hpp"
 #include "client/Views.hpp"
@@ -60,7 +61,7 @@ static bool parsePort(const std::string &text, unsigned short &port)
 
 int main(int ac, char **av)
 {
-    // usage: ./r-type_client [host] [port]
+    // ./r-type_client [host] [port]
     std::string host = DEFAULT_HOST;
     unsigned short port = DEFAULT_PORT;
     if (ac >= 2)
@@ -115,6 +116,7 @@ int main(int ac, char **av)
     unsigned int lostPackets = 0;
 
     engine::camera camera = FULL_ARENA;
+    ScreenShake shake;
     sf::Clock frameClock;
 
     sf::Clock retryClock;
@@ -185,8 +187,10 @@ int main(int ac, char **av)
                     if (!snapshot || engine::net::isNewerSequence(sequence, snapshotSequence)) {
                         Snapshot next = smashPacket::readSnapshot(packet);
 
-                        if (snapshot)
+                        if (snapshot) {
                             playSnapshotSounds(audio, *snapshot, next);
+                            shake.onSnapshot(*snapshot, next);
+                        }
                         snapshot = next;
                         snapshotSequence = sequence;
                         world.applySnapshot(*snapshot, skins, mySlot, selector.getSelected());
@@ -228,13 +232,14 @@ int main(int ac, char **av)
         if (connection == ConnectionState::CONNECTED && snapshot)
             camera = engine::update_camera(camera, cameraTarget(*snapshot, config.camera),
                 config.camera.follow_speed, frameTime);
+        shake.update(frameTime);
 
         // the background never zooms
         window.setView(gameView(window.getSize(), FULL_ARENA));
         background.draw(window);
 
         if (connection == ConnectionState::CONNECTED && snapshot) {
-            window.setView(gameView(window.getSize(), camera));
+            window.setView(gameView(window.getSize(), shake.apply(camera)));
             world.draw(window, hud, skins, mySlot, colorblind);
         }
 

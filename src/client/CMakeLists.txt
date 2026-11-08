@@ -11,6 +11,7 @@ set(SRC_CLIENT
     ${PROJECT_SOURCE_DIR}/src/client/Controls.cpp
     ${PROJECT_SOURCE_DIR}/src/client/Hud.cpp
     ${PROJECT_SOURCE_DIR}/src/client/Input.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/ScreenShake.cpp
     ${PROJECT_SOURCE_DIR}/src/client/Screens.cpp
     ${PROJECT_SOURCE_DIR}/src/client/SnapshotSounds.cpp
     ${PROJECT_SOURCE_DIR}/src/client/SpriteRenderer.cpp
