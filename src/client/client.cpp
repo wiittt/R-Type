@@ -25,6 +25,7 @@
 #include "client/ClientMessages.hpp"
 #include "client/Controls.hpp"
 #include "client/Hud.hpp"
+#include "client/SnapshotSounds.hpp"
 #include "client/SpriteRenderer.hpp"
 #include "client/World.hpp"
 #include "client/client.hpp"
@@ -68,13 +69,6 @@ struct WorldTextures {
     std::optional<sf::Texture> rock;
 };
 
-// packet numbering: true if the packet number a comes after b
-// the numbers are 16 bits and go back to 0 after 65535, so we look at the difference
-bool isNewer(uint16_t a, uint16_t b)
-{
-    return static_cast<int16_t>(static_cast<uint16_t>(a - b)) > 0;
-}
-
 // join the first room waiting for players, or create one if there is none
 void chooseRoom(engine::net::NetworkClient &network, const std::vector<RoomInfo> &rooms)
 {
@@ -85,42 +79,6 @@ void chooseRoom(engine::net::NetworkClient &network, const std::vector<RoomInfo>
         }
     }
     sendCreateRoom(network);
-}
-
-// sound: the character of a slot in a snapshot, nullptr if he is not in it
-const EntityInfo *findCharacter(const Snapshot &snapshot, uint8_t slot)
-{
-    for (const EntityInfo &entity : snapshot.entities) {
-        if (entity.type == EntityType::PLAYER && entity.slot == slot)
-            return &entity;
-    }
-    return nullptr;
-}
-
-// sound: the server sends no event, so we compare the new snapshot with the previous one
-void playSnapshotSounds(Audio &audio, const Snapshot &before, const Snapshot &after)
-{
-    // a character who starts an action
-    for (const EntityInfo &entity : after.entities) {
-        if (entity.type != EntityType::PLAYER)
-            continue;
-        const EntityInfo *old = findCharacter(before, entity.slot);
-        if (old == nullptr || old->state == entity.state)
-            continue;
-        if (entity.state == EntityState::JUMP)
-            audio.play(SoundEffect::JUMP);
-        else if (entity.state == EntityState::ATTACK || entity.state == EntityState::SPECIAL)
-            audio.play(SoundEffect::ATTACK);
-        else if (entity.state == EntityState::HIT)
-            audio.play(SoundEffect::HIT);
-    }
-    // a player who lost a life
-    for (const PlayerInfo &player : after.players) {
-        for (const PlayerInfo &old : before.players) {
-            if (old.slot == player.slot && player.lives < old.lives)
-                audio.play(SoundEffect::KO);
-        }
-    }
 }
 
 // PS5 controller buttons held down, nothing if no controller is plugged
@@ -329,18 +287,20 @@ void loadSkins(SkinSprites &skins, const engine::asset_table &assets)
 }
 
 // one texture of the asset table, nothing if its name or its file is missing
-std::optional<sf::Texture> loadTexture(const engine::asset_table &assets, const std::string &name)
+// fallback: what the game does without it, written in the error message
+std::optional<sf::Texture> loadTexture(const engine::asset_table &assets, const std::string &name,
+    const std::string &fallback)
 {
     const engine::asset_entry *entry = assets.find(assets.id_of(name));
     sf::Texture texture;
 
     if (entry == nullptr) {
-        std::cerr << "No asset " << name << " in " << CONFIG_PATH << ", a rectangle is used" << std::endl;
+        std::cerr << "No asset " << name << " in " << CONFIG_PATH << ", " << fallback << std::endl;
         return std::nullopt;
     }
     // a missing file is checked first, so SFML prints no error
     if (!std::filesystem::exists(entry->path) || !texture.loadFromFile(entry->path)) {
-        std::cerr << "Cannot load " << entry->path << ", a rectangle is used" << std::endl;
+        std::cerr << "Cannot load " << entry->path << ", " << fallback << std::endl;
         return std::nullopt;
     }
     return texture;
@@ -350,7 +310,7 @@ std::optional<sf::Texture> loadTexture(const engine::asset_table &assets, const 
 void loadBackground(WorldTextures &textures, const engine::asset_table &assets)
 {
     for (const LayerInfo &info : BACKGROUND_LAYERS) {
-        std::optional<sf::Texture> texture = loadTexture(assets, info.asset);
+        std::optional<sf::Texture> texture = loadTexture(assets, info.asset, "this background layer is skipped");
 
         if (!texture)
             continue;
@@ -417,7 +377,7 @@ int main(int ac, char **av)
 
     // rocks: the textures of the arena objects, rectangles for the ones that are missing
     WorldTextures worldTextures;
-    worldTextures.rock = loadTexture(config.assets, "rock");
+    worldTextures.rock = loadTexture(config.assets, "rock", "rocks are drawn as rectangles");
 
     // the arena: an ECS registry of the engine, drawn with the engine draw list
     World world;
@@ -500,7 +460,8 @@ int main(int ac, char **av)
             uint16_t sequence = packet.getSequence();
 
             // packet numbering: a jump in the numbers means some packets were lost on the way
-            if (!lastSequence || isNewer(sequence, *lastSequence)) {
+            // the engine compares the numbers, they go back to 0 after 65535
+            if (!lastSequence || engine::net::isNewerSequence(sequence, *lastSequence)) {
                 if (lastSequence)
                     lostPackets += static_cast<uint16_t>(sequence - *lastSequence) - 1;
                 lastSequence = sequence;
@@ -523,7 +484,7 @@ int main(int ac, char **av)
                     leftClock.restart();
                 } else if (opcode == OpCode::SNAPSHOT) {
                     // packet numbering: a late or duplicated snapshot is older than the one on screen
-                    if (!snapshot || isNewer(sequence, snapshotSequence)) {
+                    if (!snapshot || engine::net::isNewerSequence(sequence, snapshotSequence)) {
                         Snapshot next = smashPacket::readSnapshot(packet);
 
                         // sound: what changed since the previous snapshot
