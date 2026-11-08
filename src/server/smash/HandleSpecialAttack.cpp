@@ -57,7 +57,7 @@ void SmashServer::updateProjectiles()
         for (std::size_t victimEntity : victims) {
             for (auto &entry : _players) {
                 if (entry.second.entity == victimEntity)
-                    hitPlayer(entry.second, *hitBoxes[id], velocities[id]->v.x < 0.F, shooter);
+                    hitPlayer(entry.second, *hitBoxes[id], velocities[id]->v.x < 0.F, shooter, false); // no hitstop
             }
         }
         _registry.kill_entity(registry::entity_from_index(id));

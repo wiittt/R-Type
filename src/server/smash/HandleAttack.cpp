@@ -101,7 +101,8 @@ void SmashServer::applyHits(Player &attacker)
 
 // The more damage the victim has, the further it flies. attackerSlot gets the KO if the victim falls.
 // A shield blocks the whole hit: no damage, no knockback, no hitstun, no KO credit.
-void SmashServer::hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft, uint8_t attackerSlot)
+void SmashServer::hitPlayer(Player &victim, const component::hit_box &box, bool towardLeft, uint8_t attackerSlot,
+    bool hitstop)
 {
     if (isEliminated(victim) || isShielding(victim))
         return;
@@ -115,5 +116,6 @@ void SmashServer::hitPlayer(Player &victim, const component::hit_box &box, bool 
     endAttack(victim); // a hit cancels the victim's own attack
     _registry.get_components<component::state>()[victim.entity]->current = component::player_state::HIT;
     victim.stateTimer = HITSTUN;
-    _registry.freeze(std::min(HITSTOP_BASE + HITSTOP_PER_DAMAGE * box.base_damage, HITSTOP_MAX));
+    if (hitstop)
+        _registry.freeze(std::min(HITSTOP_BASE + HITSTOP_PER_DAMAGE * box.base_damage, HITSTOP_MAX));
 }
