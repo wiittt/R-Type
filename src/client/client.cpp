@@ -21,10 +21,12 @@
 #include <vector>
 #include "client/Audio.hpp"
 #include "client/CharacterSelect.hpp"
+#include "client/Colors.hpp"
 #include "client/ClientMessages.hpp"
 #include "client/Controls.hpp"
 #include "client/Hud.hpp"
 #include "client/SpriteRenderer.hpp"
+#include "client/World.hpp"
 #include "client/client.hpp"
 #include "engine/config/config_loader.hpp"
 #include "engine/render/camera.hpp"
@@ -37,10 +39,6 @@ constexpr float STICK_DOWN_DEADZONE = 60.f;
 
 // player left: how long "P2 left the game" stays on screen, in seconds
 constexpr float LEFT_MESSAGE_TIME = 3.f;
-
-// shield: blue tint of the skin, and color of the rectangle without sprites
-const sf::Color SHIELD_TINT(110, 170, 255);
-const sf::Color SHIELD_COLOR(0, 120, 255);
 
 // background: one layer of the scenery and how fast it scrolls to the left, in px/s
 // the far layers are slower than the near ones, so the scenery seems to have depth (parallax)
@@ -69,42 +67,6 @@ struct WorldTextures {
     std::vector<BackgroundLayer> background;
     std::optional<sf::Texture> rock;
 };
-
-// one color per slot (4 players max)
-const sf::Color SLOT_COLORS[4] = {
-    sf::Color::Red, sf::Color::Cyan, sf::Color::Green, sf::Color::Yellow
-};
-
-// colorblind: the same slots with colors any colorblind player can tell apart (Okabe-Ito palette)
-const sf::Color COLORBLIND_COLORS[4] = {
-    sf::Color(230, 159, 0),     // orange
-    sf::Color(0, 114, 178),     // blue
-    sf::Color(204, 121, 167),   // pink
-    sf::Color(240, 228, 66)     // yellow
-};
-
-sf::Color slotColor(uint8_t slot, bool colorblind)
-{
-    if (slot >= 4)
-        return sf::Color::White;
-    if (colorblind)
-        return COLORBLIND_COLORS[slot];
-    return SLOT_COLORS[slot];
-}
-
-// shield: the character turns blue while he is protected
-sf::Color spriteTint(const EntityInfo &entity)
-{
-    if (entity.state == EntityState::SHIELD)
-        return SHIELD_TINT;
-    // white keeps the real colors of the skin
-    return sf::Color::White;
-}
-
-std::string playerName(uint8_t slot)
-{
-    return "P" + std::to_string(slot + 1);
-}
 
 // packet numbering: true if the packet number a comes after b
 // the numbers are 16 bits and go back to 0 after 65535, so we look at the difference
@@ -258,85 +220,6 @@ sf::View hudView(sf::Vector2u windowSize)
     return sf::View(sf::FloatRect({0.f, 0.f}, size / scale));
 }
 
-// small white arrow above our own character
-void drawMarker(sf::RenderWindow &window, const EntityInfo &entity)
-{
-    sf::CircleShape arrow(8.f, 3);
-
-    arrow.setOrigin({8.f, 8.f});
-    arrow.setRotation(sf::degrees(180.f));
-    arrow.setPosition({entity.x + entity.width / 2.f, entity.y - 14.f});
-    arrow.setFillColor(sf::Color::White);
-    window.draw(arrow);
-}
-
-// colorblind: the name above each character, so the players are not told apart by the color only
-void drawPlayerName(sf::RenderWindow &window, Hud &hud, const EntityInfo &entity, bool colorblind)
-{
-    hud.drawCenteredText(window, playerName(entity.slot), 18, slotColor(entity.slot, colorblind),
-        {entity.x + entity.width / 2.f, entity.y - 34.f});
-}
-
-// a texture stretched on the rectangle of an entity
-void drawTextured(sf::RenderWindow &window, const sf::Texture &texture, const EntityInfo &entity)
-{
-    sf::Sprite sprite(texture);
-    sf::Vector2f size(texture.getSize());
-
-    sprite.setPosition({entity.x, entity.y});
-    sprite.setScale({entity.width / size.x, entity.height / size.y});
-    window.draw(sprite);
-}
-
-void drawEntity(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const WorldTextures &textures,
-    const EntityInfo &entity, uint8_t mySlot, std::size_t mySkin, bool colorblind)
-{
-    bool isPlayer = entity.type == EntityType::PLAYER;
-
-    // rocks: the falling danger of the stage, with its texture when the config has one
-    if (entity.type == EntityType::ROCK && textures.rock) {
-        drawTextured(window, *textures.rock, entity);
-        return;
-    }
-
-    // skins: our character has the chosen skin, the others the first one
-    // until the server sends the skin of each player
-    std::size_t skin = 0;
-    if (entity.slot == mySlot)
-        skin = mySkin;
-
-    // players are drawn with their animation when the sprites are there
-    if (isPlayer && skins[skin].drawPlayer(window, entity, spriteTint(entity))) {
-        if (entity.slot == mySlot)
-            drawMarker(window, entity);
-        drawPlayerName(window, hud, entity, colorblind);
-        return;
-    }
-
-    sf::RectangleShape shape({static_cast<float>(entity.width), static_cast<float>(entity.height)});
-    shape.setPosition({entity.x, entity.y});
-
-    if (entity.type == EntityType::PLATFORM)
-        shape.setFillColor(sf::Color(90, 90, 90));
-    else if (entity.type == EntityType::PROJECTILE)
-        shape.setFillColor(sf::Color(255, 220, 0));
-    else if (entity.type == EntityType::ROCK)
-        shape.setFillColor(sf::Color(130, 90, 50));
-    else if (entity.state == EntityState::SHIELD)
-        shape.setFillColor(SHIELD_COLOR);
-    else
-        shape.setFillColor(slotColor(entity.slot, colorblind));
-
-    // a white border shows which character is ours
-    if (isPlayer && entity.slot == mySlot) {
-        shape.setOutlineColor(sf::Color::White);
-        shape.setOutlineThickness(2.f);
-    }
-    window.draw(shape);
-    if (isPlayer)
-        drawPlayerName(window, hud, entity, colorblind);
-}
-
 // background: every layer scrolls with the time, not with the frames, so the speed is the same on every computer
 // the textures are repeated: when a layer goes out on the left it comes back on the right
 void drawBackground(sf::RenderWindow &window, const WorldTextures &textures, float seconds)
@@ -349,21 +232,6 @@ void drawBackground(sf::RenderWindow &window, const WorldTextures &textures, flo
         sprite.setTextureRect(sf::IntRect({offset, 0}, {static_cast<int>(size.x), static_cast<int>(size.y)}));
         sprite.setScale({static_cast<float>(WIDTH) / size.x, static_cast<float>(HEIGHT) / size.y});
         window.draw(sprite);
-    }
-}
-
-// the game itself: platforms, players, projectiles, rocks
-void drawEntities(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const WorldTextures &textures,
-    const Snapshot &snapshot, uint8_t mySlot, std::size_t mySkin, bool colorblind)
-{
-    // platforms first so the players are drawn on top of them
-    for (const EntityInfo &entity : snapshot.entities) {
-        if (entity.type == EntityType::PLATFORM)
-            drawEntity(window, hud, skins, textures, entity, mySlot, mySkin, colorblind);
-    }
-    for (const EntityInfo &entity : snapshot.entities) {
-        if (entity.type != EntityType::PLATFORM)
-            drawEntity(window, hud, skins, textures, entity, mySlot, mySkin, colorblind);
     }
 }
 
@@ -551,6 +419,11 @@ int main(int ac, char **av)
     WorldTextures worldTextures;
     worldTextures.rock = loadTexture(config.assets, "rock");
 
+    // the arena: an ECS registry of the engine, drawn with the engine draw list
+    World world;
+    if (worldTextures.rock)
+        world.setRockTexture(config.assets.id_of("rock"), *worldTextures.rock);
+
     // background: the animated scenery, behind every screen
     loadBackground(worldTextures, config.assets);
     sf::Clock backgroundClock;
@@ -658,6 +531,7 @@ int main(int ac, char **av)
                             playSnapshotSounds(audio, *snapshot, next);
                         snapshot = next;
                         snapshotSequence = sequence;
+                        world.applySnapshot(*snapshot, skins, mySlot, selector.getSelected());
                     }
                 }
             } catch (const std::exception &) {
@@ -709,7 +583,7 @@ int main(int ac, char **av)
         // the game, seen through the camera
         if (connection == ConnectionState::CONNECTED && snapshot) {
             window.setView(gameView(window.getSize(), camera));
-            drawEntities(window, hud, skins, worldTextures, *snapshot, mySlot, selector.getSelected(), colorblind);
+            world.draw(window, hud, skins, mySlot, colorblind);
         }
 
         // then the HUD over it, with the view of the whole window
