@@ -28,6 +28,7 @@ struct Player {
     std::optional<std::size_t> attack;  // hitbox entity of the attack in progress
     std::vector<std::size_t> attackHits; // characters it already hit
     float stateTimer = 0.F; // s left in ATTACK, SPECIAL_ATTACK or HIT before going back to IDLE
+    std::optional<float> charge;
 
     // Match (HandleMatch.cpp)
     int livesBeforeStep = 0;

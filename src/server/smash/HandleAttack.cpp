@@ -12,24 +12,35 @@
 // Combat: basic attack and what happens when a character is hit
 
 // Basic attack: a hitbox in front of the character for ATTACK_DURATION
-void SmashServer::startAttack(Player &player)
+void SmashServer::startAttack(Player &player, bool charged)
 {
     entity_t hitbox = _registry.spawn_entity();
     vec2 offset{player.facingLeft ? -ATTACK_SIZE.x : PLAYER_SIZE.x, ATTACK_Y};
+    float damage = charged ? ATTACK_DAMAGE * CHARGED_DAMAGE_SCALE : ATTACK_DAMAGE;
 
     _registry.add_component(hitbox, component::position{_registry.get_components<component::position>()[player.entity]->p});
     _registry.add_component(hitbox,
-        component::hit_box{ATTACK_SIZE, offset, ATTACK_DAMAGE, ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_SCALE});
+        component::hit_box{ATTACK_SIZE, offset, damage, ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_SCALE});
     _registry.add_component(hitbox, component::owner{player.entity});
     _registry.add_component(hitbox, component::touches{});
-    _registry.get_components<component::state>()[player.entity]->current = component::player_state::ATTACK;
+    _registry.get_components<component::state>()[player.entity]->current =
+        charged ? component::player_state::SPECIAL_ATTACK : component::player_state::ATTACK;
     player.attack = hitbox;
     player.attackHits.clear();
-    player.stateTimer = ATTACK_DURATION;
+    player.stateTimer = charged ? CHARGED_ATTACK_DURATION : ATTACK_DURATION;
+}
+
+void SmashServer::releaseCharge(Player &player)
+{
+    bool charged = player.charge && *player.charge >= CHARGE_TIME;
+
+    player.charge.reset();
+    startAttack(player, charged);
 }
 
 void SmashServer::endAttack(Player &player)
 {
+    player.charge.reset();
     if (!player.attack)
         return;
     _registry.kill_entity(registry::entity_from_index(*player.attack));
@@ -49,6 +60,12 @@ void SmashServer::updateCombat(float dt)
 
         if (player.attack)
             applyHits(player);
+        if (player.charge && status.current == component::player_state::IDLE) {
+            *player.charge += dt;
+            if (*player.charge >= CHARGE_MAX)
+                releaseCharge(player);
+            continue;
+        }
         if (status.current == component::player_state::IDLE || status.current == component::player_state::SHIELD)
             continue;
         player.stateTimer -= dt;

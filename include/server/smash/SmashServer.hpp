@@ -51,6 +51,11 @@ class SmashServer {
         static constexpr vec2 KNOCKBACK_DIR{0.8F, -0.6F}; // up and away, for an attacker facing right
         static constexpr float HITSTUN = 0.3F;            // s without control after being hit
 
+        static constexpr float CHARGE_TIME = 0.5F;
+        static constexpr float CHARGE_MAX = 1.5F;
+        static constexpr float CHARGED_DAMAGE_SCALE = 2.F;
+        static constexpr float CHARGED_ATTACK_DURATION = 0.4F;
+
         // Special attack: a projectile shot straight ahead
         static constexpr vec2 PROJECTILE_SIZE{20.F, 12.F};
         static constexpr float PROJECTILE_Y = 30.F;               // from the top of the character
@@ -112,7 +117,8 @@ class SmashServer {
         void removeFromArena(Player &player);
 
         // Basic attack and hits (HandleAttack.cpp)
-        void startAttack(Player &player);
+        void startAttack(Player &player, bool charged);
+        void releaseCharge(Player &player);
         void endAttack(Player &player);
         void updateCombat(float dt);
         void applyHits(Player &attacker);
