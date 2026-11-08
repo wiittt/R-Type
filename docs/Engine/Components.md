@@ -51,9 +51,6 @@ Shared by the engine, the server and the client. No SFML types. Namespace `compo
 | `owner` | `std::size_t id` | Entity that owns this one (e.g. who fired the projectile) |
 | `touches` | `std::vector<std::size_t> victims` | Rewritten every tick by `hit_report_system` (see `Physics.md`) |
 | `lifetime` | `float live_time` | Seconds before the entity is destroyed |
-| `state` | `player_state current` | Current action |
-| `lives` | `int count` (default 3) | Remaining lives |
-| `damage` | `float percentage` | Accumulated damage in % |
 
 The damage and knockback fields of `hit_box` are game data that stayed in the engine so as not to break the server. They are meant to move to the game layer; the engine only needs `size` and `offset`.
 
@@ -65,8 +62,8 @@ The damage and knockback fields of `hit_box` are game data that stayed in the en
 
 | Component | Fields | Description |
 | --- | --- | --- |
-| `state` | `player_state state` | Current action: `IDLE`, `ATTACK`, `SPECIAL_ATTACK`, `HIT`, `SHIELD` |
-| `lives` | `int lives` (default 3) | Remaining lives |
+| `state` | `player_state current` | Current action: `IDLE`, `ATTACK`, `SPECIAL_ATTACK`, `HIT`, `SHIELD` |
+| `lives` | `int count` (default 3) | Remaining lives |
 | `damage` | `float percentage` | Accumulated damage in % |
 | `arena_bounds` | `vec2 min`, `vec2 max` | Play area in px. One entity only. A character whose collider centre leaves it loses a life (`ko_system`) |
 | `spawn_point` | `vec2 p` | Where the character respawns after a KO |
@@ -84,10 +81,10 @@ The damage and knockback fields of `hit_box` are game data that stayed in the en
 
 - The horizontal velocity moves toward the wanted speed by `accel` (very high: almost instant). When the character is launched (|vx| > `run_speed`) or glides in the air without pressing a key, it slows down by `drag` instead.
 - `HIT`: no control, only `drag` applies, so a knockback is not overwritten.
-- `SHIELD`: the character stops (horizontal velocity 0, no jump).
+- `SHIELD`, `ATTACK` and `SPECIAL_ATTACK`: the character stops (horizontal velocity 0, no jump), on the ground and in the air. So it does not slide during an attack started while running.
 - A jump is possible only while `grounded`. Active boosts multiply `run_speed` and `jump_speed`.
 
-`drop_input_system` turns `down` into `drop_through` (0.2 s) when the character stands on the ground, except in `HIT` and `SHIELD`. `attack`, `special` and `shield` are handled by the server (combat), not by the engine.
+`drop_input_system` turns `down` into `drop_through` (0.2 s) when the character stands on the ground, except in `HIT`, `SHIELD`, `ATTACK` and `SPECIAL_ATTACK`. `attack`, `special` and `shield` are handled by the server (combat), not by the engine.
 
 Who fills `input_actions`: the **server**, from the packets received from the players. The client reads the keyboard (SFML, through its key bindings) and sends buttons.
 

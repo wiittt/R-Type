@@ -511,7 +511,7 @@ These are the keys of our client. Keys are chosen by the client and are not part
 | Value | Name | |
 |---|---|---|
 | 0 | PLAYER | A character. `slot` is its player |
-| 1 | PLATFORM | Ground. The stage is solid. The smaller platform in the middle is one-way: characters jump through it from below, land on it from above, and drop through it with DOWN. Projectiles fly through it, rocks break on it |
+| 1 | PLATFORM | Ground. The stage is solid. The smaller platforms above it are one-way: characters jump through them from below, land on them from above, and drop through them with DOWN. Projectiles fly through them, rocks break on them. Their number and place depend on the arena of the server (see [Arenas](../Server/Rules.md#arenas)) |
 | 2 | PROJECTILE | A ranged attack. `slot` is the player who shot it |
 | 3 | ROCK | A falling rock (arena event). `slot` is `0xFF`. See [Match](#match) |
 | 4 | ITEM | An item on the ground. `slot` is the index of its definition in `config/items.json`, which gives its `texture`. A player who touches it picks it up |

@@ -11,19 +11,21 @@
 
 // World (ECS)
 
+// The stage of the arena is solid, its platforms are one-way
 void SmashServer::spawnStage()
 {
     entity_t stage = _registry.spawn_entity();
 
-    _registry.add_component(stage, component::position{STAGE_POS});
-    _registry.add_component(stage, component::collider{STAGE_SIZE, vec2{}});
+    _registry.add_component(stage, component::position{_arena.stage.pos});
+    _registry.add_component(stage, component::collider{_arena.stage.size, vec2{}});
     _registry.add_component(stage, component::solid{});
+    for (const arena_rect &rect : _arena.platforms) {
+        entity_t platform = _registry.spawn_entity();
 
-    entity_t platform = _registry.spawn_entity();
-
-    _registry.add_component(platform, component::position{PLATFORM_POS});
-    _registry.add_component(platform, component::collider{PLATFORM_SIZE, vec2{}});
-    _registry.add_component(platform, component::one_way{});
+        _registry.add_component(platform, component::position{rect.pos});
+        _registry.add_component(platform, component::collider{rect.size, vec2{}});
+        _registry.add_component(platform, component::one_way{});
+    }
 
     entity_t arena = _registry.spawn_entity();
 
@@ -51,11 +53,11 @@ std::size_t SmashServer::spawnCharacter(uint8_t slot)
 }
 
 // The stage is split in MAX_PLAYERS columns, one per slot
-vec2 SmashServer::spawnPoint(uint8_t slot)
+vec2 SmashServer::spawnPoint(uint8_t slot) const
 {
-    float column = STAGE_SIZE.x / MAX_PLAYERS;
+    float column = _arena.stage.size.x / MAX_PLAYERS;
 
-    return {STAGE_POS.x + (static_cast<float>(slot) + 0.5F) * column - PLAYER_SIZE.x / 2.F, SPAWN_Y};
+    return {_arena.stage.pos.x + (static_cast<float>(slot) + 0.5F) * column - PLAYER_SIZE.x / 2.F, SPAWN_Y};
 }
 
 // Gives the buttons of the last PLAYER_INPUT to input_system

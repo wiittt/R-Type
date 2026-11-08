@@ -12,7 +12,7 @@ Epitech project B-CPP-500 (R-Type: "a game engine that roars"), final delivery.
 
 - **Game**: damage in percent, knockback that grows with damage, ejection out of the arena,
   lives or timer mode, rounds with a winner, basic attack, ranged special attack, shield,
-  one-way platforms (drop through with "down"), falling rocks.
+  one-way platforms (drop through with "down"), falling rocks, two arenas (`arena` in `config/rules.json`).
 - **Items**: heal, speed and jump powerups, and a throwable bomb (bounces, explodes on contact).
   Defined in `config/items.json`.
 - **Engine**: ECS, physics and collisions, dynamic camera, asset table, profiler,
@@ -108,7 +108,7 @@ naming the key.
 | File | Read by | Content |
 | --- | --- | --- |
 | `config/engine.json` | client | `physics`, `camera`, `input_bindings`, `assets` (texture names, ids and paths) |
-| `config/rules.json` | server | `gravity`, `mode` (`lives` or `timer`), `lives`, `time_limit` |
+| `config/rules.json` | server | `gravity`, `mode` (`lives` or `timer`), `lives`, `time_limit`, `arena` (`classic` or `twin`) |
 | `config/items.json` | server | item spawn settings and item definitions (powerups, bomb) |
 
 Details: [camera](docs/Engine/camera.md), [assets](docs/Engine/assets.md), [items](docs/Game/items.md).

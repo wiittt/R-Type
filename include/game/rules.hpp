@@ -12,6 +12,7 @@
     #include <cstdint>
     #include <string>
     #include "engine/physics/physics_config.hpp"
+    #include "game/arenas.hpp"
 
     // Comment une partie se termine.
     enum class match_end : std::uint8_t {
@@ -32,6 +33,7 @@
         int lives = DEFAULT_LIVES;             // vies de chaque joueur (mode LIVES)
         match_end end = match_end::LIVES;
         float time_limit = DEFAULT_TIME_LIMIT; // s, durée de la partie (mode TIMER)
+        std::string arena{DEFAULT_ARENA};      // nom d'une arène de game/arenas.hpp
     };
 
     // Même comportement que config_loader : clé inconnue, mauvais type ou valeur hors

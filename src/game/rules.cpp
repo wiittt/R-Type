@@ -19,7 +19,7 @@
 using json = nlohmann::json;
 
 namespace {
-    constexpr std::array<std::string_view, 4> KEYS{"gravity", "lives", "mode", "time_limit"};
+    constexpr std::array<std::string_view, 5> KEYS{"arena", "gravity", "lives", "mode", "time_limit"};
 
     // Si la clé existe, écrase "target" (nombre fini entre min et max). Sinon la valeur par défaut reste.
     void read_float(json const &root, std::string const &key, float min, float max, float &target)
@@ -64,6 +64,23 @@ namespace {
         else
             throw std::runtime_error("mode must be \"lives\" or \"timer\", not \"" + value + "\"");
     }
+
+    void read_arena(json const &root, std::string &target)
+    {
+        if (!root.contains("arena"))
+            return;
+        std::string names;
+
+        for (auto const &arena : ARENAS)
+            names += (names.empty() ? "\"" : ", \"") + std::string(arena.name) + "\"";
+        if (!root.at("arena").is_string())
+            throw std::runtime_error("arena must be one of " + names);
+        auto const value = root.at("arena").get<std::string>();
+
+        if (find_arena(value) == nullptr)
+            throw std::runtime_error("arena must be one of " + names + ", not \"" + value + "\"");
+        target = value;
+    }
 }
 
 auto rules_loader::parse_rules(std::string const &text) -> game_rules
@@ -83,6 +100,7 @@ auto rules_loader::parse_rules(std::string const &text) -> game_rules
         read_lives(root, rules.lives);
         read_mode(root, rules.end);
         read_float(root, "time_limit", MIN_TIME_LIMIT, MAX_TIME_LIMIT, rules.time_limit);
+        read_arena(root, rules.arena);
     } catch (json::exception const &e) {
         throw std::runtime_error("Failed to parse rules: " + std::string(e.what()));
     } catch (std::runtime_error const &e) {
