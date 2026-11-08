@@ -84,7 +84,7 @@ Holding "down" on the ground gives the entity a `drop_through` of 0.2 s: it igno
 
 ## Hitstop (freeze)
 
-`registry::freeze(seconds)` freezes the simulation: while it lasts, `run_systems` still runs every system but `dt()` is 0, so nothing moves, falls or counts down (gravity, positions, `lifetime`, `drop_through`, charge, jump timers). Several calls keep the longest one. `registry::frozen()` tells if a freeze is active.
+`registry::freeze(seconds)` freezes the simulation: while it lasts, `run_systems` still runs every system but `dt()` is 0, so nothing moves, falls or counts down (gravity, positions, `lifetime`, `drop_through`, jump timers). Several calls keep the longest one. `registry::frozen()` tells if a freeze is active.
 
 Usage: call `freeze` when a hit connects (about 0.05 s, longer for a strong hit or a KO). The server sends unchanged positions, so the client shows the freeze with no extra code.
 

@@ -66,7 +66,6 @@ A platform fighter needs *control and feel*, not realism, so physics is a small 
 
 - Why: what a hit *means* (damage, shield, team, once per attack) is game logic. The engine stays generic and the rules stay in the game.
 - Cost: the game must filter targets and remember who was already hit.
-- `charge` / `charged_hit_box` follow the same idea: the engine provides the timer and the pure scaling function, the game decides when to charge and fire.
 
 ## 6. Input
 

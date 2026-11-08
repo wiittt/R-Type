@@ -63,25 +63,6 @@
         sparse_array<component::owner> const &,
         sparse_array<component::touches> &);
 
-    //? Avance 'time' de dt tant que 'held' (plafonné à max_time). Ne remet jamais à 0 : c'est au jeu.
-    void charge_system(registry &registry,
-        sparse_array<component::charge> &);
-
-    //? Avancement de la charge, 0 (rien) à 1 (pleine).
-    [[nodiscard]] auto charge_ratio(component::charge const &) -> float;
-
-    //? Multiplicateurs atteints à pleine charge (1 = inchangé). Interpolés linéairement avec le ratio.
-    struct charge_scaling {
-        float damage_mult    = 2.F;
-        float knockback_mult = 1.8F;
-        float size_mult      = 1.3F;
-    };
-
-    //? Zone d'attaque renforcée par la charge : dégâts, recul et taille. ratio 0 = 'base' telle quelle.
-    //? La taille grandit depuis le bord proche du lanceur (offset conservé côté lanceur).
-    [[nodiscard]] auto charged_hit_box(component::hit_box const &base, float ratio,
-        charge_scaling const &scaling = {}) -> component::hit_box;
-
     //? Copie position dans previous_position (et passe initialized à true).
     //? Les entités sans previous_position ne sont pas affectées.
     //? Tourne UNE fois par tick, AVANT les systèmes qui déplacent (sinon previous = current).
@@ -97,7 +78,7 @@
     void register_snapshot_system(registry &);
 
     //? Enregistre les systèmes de physique du moteur dans l'ordre :
-    //? drop_through, gravité, déplacer-et-résoudre, plateformes, position, durée de vie, rapport de touches, charge.
+    //? drop_through, gravité, déplacer-et-résoudre, plateformes, position, durée de vie, rapport de touches.
     //? Crée la ressource physics_config si elle n'existe pas déjà.
     void register_engine_systems(registry &);
 
