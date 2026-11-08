@@ -34,6 +34,11 @@ bool SpriteRenderer::load(const std::string &folder)
         _textures.emplace(state, std::move(texture));
     }
 
+    // fall: an animation without state in the protocol, used when a jumping character goes down
+    sf::Texture fall;
+    if (fall.loadFromFile(folder + "/fall.png"))
+        _fall = std::move(fall);
+
     // nothing measured the whole image is the character
     if (_bodyBottom <= _bodyTop) {
         _bodyCenterX = _frameSize / 2.f;
@@ -70,7 +75,7 @@ void SpriteRenderer::measureBody(const sf::Image &image)
     _bodyBottom = static_cast<float>(bottom + 1);
 }
 
-bool SpriteRenderer::frameOf(const EntityInfo &entity, SpriteFrame &frame) const
+bool SpriteRenderer::frameOf(const EntityInfo &entity, SpriteFrame &frame, bool falling) const
 {
     // the animation of the state or the idle one if there is none
     auto it = _textures.find(entity.state);
@@ -78,7 +83,13 @@ bool SpriteRenderer::frameOf(const EntityInfo &entity, SpriteFrame &frame) const
         it = _textures.find(EntityState::IDLE);
     if (it == _textures.end() || _frameSize <= 0.f || _bodyBottom <= _bodyTop)
         return false;
-    const sf::Texture &texture = it->second;
+    const sf::Texture *chosen = &it->second;
+
+    // fall: going down in the air, with the fall animation instead of the jump one
+    frame.falling = falling && entity.state == EntityState::JUMP && _fall.has_value();
+    if (frame.falling)
+        chosen = &*_fall;
+    const sf::Texture &texture = *chosen;
 
     // which image of the strip to show now
     int size = static_cast<int>(_frameSize);

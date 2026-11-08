@@ -14,7 +14,7 @@
 void sendConnectRequest(engine::net::NetworkClient &network);
 void sendCreateRoom(engine::net::NetworkClient &network);
 void sendJoinRoom(engine::net::NetworkClient &network, uint8_t roomId);
-// for skinsthe character chosen on the selection screen, sent with PLAYER_READY
+// for skins the character chosen on the selection screen, sent with PLAYER_READY
 void sendReady(engine::net::NetworkClient &network, uint8_t skin);
 void sendInput(engine::net::NetworkClient &network, uint8_t buttons);
 void sendDisconnect(engine::net::NetworkClient &network);
