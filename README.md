@@ -1,6 +1,6 @@
 # R-Type
 
-<!-- TODO: replace the title, add a screenshot or a GIF of a match here. -->
+![Aperçu du jeu](docs/images/gameplay.png)
 
 A 2D platform fighter in the spirit of Smash Bros, built on a custom C++ game engine
 (ECS, physics, config, asset table, profiler). Up to 4 players fight on a stage with an
@@ -158,9 +158,9 @@ Tests have no window and use numeric values as specification.
 
 ## Documentation
 
-- [Engine architecture](docs/Engine/architecture.md)
-- [Camera](docs/Engine/camera.md), [Assets](docs/Engine/assets.md), [Metrics](docs/Engine/metrics.md)
-- [Items](docs/Game/items.md)
+- [Engine architecture](docs/Engine/Architecture.md)
+- [Camera](docs/Engine/Camera.md), [Assets](docs/Engine/Assets.md), [Metrics](docs/Engine/Metrics.md)
+- [Items](docs/Game/Items.md)
 - Protocol, network and technical study: `docs/Protocol`, `docs/Network`, `docs/Technical`
 
 ## Contributing
