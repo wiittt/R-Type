@@ -24,7 +24,7 @@ Shared by the engine, the server and the client. Same definitions everywhere, no
 | `position` | `vec2 p` | Position in px |
 | `velocity` | `vec2 v` | Velocity in px/s |
 | `gravity_scale` | `float scale` (default 1) | Gravity multiplier: `1` player, `0` straight projectile |
-| `grounded` | `bool grounded` | True when standing on a solid. Recomputed every tick: do not write it |
+| `grounded` | `bool on_ground` | True when standing on a solid. Recomputed every tick: do not write it |
 
 ## Collisions
 
@@ -43,8 +43,8 @@ Shared by the engine, the server and the client. Same definitions everywhere, no
 | `owner` | `std::size_t id` | Entity that owns this one (e.g. who fired the projectile) |
 | `touches` | `std::vector<std::size_t> victims` | Rewritten every tick by `hit_report_system` (see `physics.md`) |
 | `lifetime` | `float live_time` | Seconds before the entity is destroyed |
-| `state` | `player_state state` | Current action |
-| `lives` | `int lives` (default 3) | Remaining lives |
+| `state` | `player_state current` | Current action |
+| `lives` | `int count` (default 3) | Remaining lives |
 | `damage` | `float percentage` | Accumulated damage in % |
 
 `player_state`: `IDLE`, `ATTACK`, `SPECIAL_ATTACK`, `HIT`, `SHIELD`.
@@ -66,6 +66,6 @@ Who fills `input_actions`:
 
 ## Adding a component
 
-1. Add it to `components/components.hpp` with its units in a comment.
+1. Add it to `components/components.hpp` with its units in a comment. A field never has the name of its struct: MSVC, the Windows compiler, rejects `struct lives { int lives = 3; }`.
 2. Register it in `register_components`.
 3. Add it to this page.
