@@ -1,0 +1,6 @@
+{
+    "mode": "lives",
+    "lives": 3,
+    "time_limit": 180,
+    "arena": "twin"
+}

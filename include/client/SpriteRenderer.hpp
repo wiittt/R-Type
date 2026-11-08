@@ -9,6 +9,7 @@
 
 #include <SFML/Graphics.hpp>
 #include <map>
+#include <optional>
 #include <string>
 #include "protocol/Protocol.hpp"
 
@@ -18,24 +19,39 @@ using smashPacket::EntityState;
 // time each image of an animation stays on screen, in seconds
 inline constexpr float FRAME_DURATION = 0.08f;
 
-// draws the players with one animation per state
-// each animation is a png strip of square images
+// which image of which animation to show for a player, and where
+struct SpriteFrame {
+    const sf::Texture *texture = nullptr;
+    EntityState state = EntityState::IDLE; // IDLE if the state has no animation
+    sf::IntRect rect; // the image in the strip
+    sf::Vector2f topLeft; // in the world
+    sf::Vector2f size; // always positive
+    bool flipped = false; // turned to the left
+    bool falling = false; // fall animation instead of the jump one
+};
+
+// one animation per state, each one a png strip of square images
 class SpriteRenderer {
 public:
-    // load the animations of the folder false if there is none
+    // false if the folder has no animation
     bool load(const std::string &folder);
 
-    // draw one player false if there is no sprite for him
-    bool drawPlayer(sf::RenderWindow &window, const EntityInfo &entity, sf::Color color);
+    // false if there is no sprite, the character is as tall as the hitbox
+    // falling uses fall.png instead of jump.png if the skin has it
+    bool frameOf(const EntityInfo &entity, SpriteFrame &frame, bool falling = false) const;
+
+    // false if there is no sprite
+    bool drawPlayer(sf::RenderWindow &window, const EntityInfo &entity, sf::Color color) const;
 
 private:
     void measureBody(const sf::Image &image);
 
     std::map<EntityState, sf::Texture> _textures;
+    std::optional<sf::Texture> _fall;  // the server sends JUMP in the air, it has no fall state
     sf::Clock _clock;
     float _frameSize = 0.f;
 
-    // where the character is inside one image in pixels
+    // where the body is inside one image, in pixels
     float _bodyCenterX = 0.f;
     float _bodyTop = 0.f;
     float _bodyBottom = 0.f;
