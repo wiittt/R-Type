@@ -147,8 +147,8 @@ static auto spawn_player(registry &world, component::input_actions inputActions,
     component::state playerState;
     component::grounded groundedState;
 
-    playerState.state = state;
-    groundedState.grounded = onGround;
+    playerState.current = state;
+    groundedState.on_ground = onGround;
     world.add_component(entityId, inputActions);
     world.add_component(entityId, component::move_stats{});
     world.add_component(entityId, playerState);

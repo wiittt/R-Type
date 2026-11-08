@@ -16,15 +16,15 @@
 void SmashServer::updateShield(Player &player, bool shieldHeld)
 {
     component::state &status = *_registry.get_components<component::state>()[player.entity];
-    bool grounded = _registry.get_components<component::grounded>()[player.entity]->grounded;
+    bool grounded = _registry.get_components<component::grounded>()[player.entity]->on_ground;
 
-    if (status.state == component::player_state::SHIELD && (!shieldHeld || !grounded))
-        status.state = component::player_state::IDLE;
-    else if (status.state == component::player_state::IDLE && shieldHeld && grounded)
-        status.state = component::player_state::SHIELD;
+    if (status.current == component::player_state::SHIELD && (!shieldHeld || !grounded))
+        status.current = component::player_state::IDLE;
+    else if (status.current == component::player_state::IDLE && shieldHeld && grounded)
+        status.current = component::player_state::SHIELD;
 }
 
 bool SmashServer::isShielding(const Player &player) const
 {
-    return _registry.get_components<component::state>()[player.entity]->state == component::player_state::SHIELD;
+    return _registry.get_components<component::state>()[player.entity]->current == component::player_state::SHIELD;
 }

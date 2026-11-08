@@ -75,7 +75,7 @@ int main()
     auto const &pos = reg.get_components<component::position>();
     auto const &grd = reg.get_components<component::grounded>();
     CHECK(near(pos[ball]->p.y + BALL_HALF_HEIGHT, FLOOR_Y));
-    CHECK(grd[ball]->grounded);
+    CHECK(grd[ball]->on_ground);
 
     std::cout << "engine standalone: OK\n";
     return 0;

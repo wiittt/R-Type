@@ -27,7 +27,7 @@ void SmashServer::startSpecial(Player &player)
     _registry.add_component(projectile, component::owner{player.entity});
     _registry.add_component(projectile, component::touches{});
     _registry.add_component(projectile, component::lifetime{PROJECTILE_LIFETIME});
-    _registry.get_components<component::state>()[player.entity]->state = component::player_state::SPECIAL_ATTACK;
+    _registry.get_components<component::state>()[player.entity]->current = component::player_state::SPECIAL_ATTACK;
     player.stateTimer = SPECIAL_DURATION;
 }
 
