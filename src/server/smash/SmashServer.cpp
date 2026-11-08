@@ -14,9 +14,18 @@
 game_rules SmashServer::s_rules{}; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): written by main only
 items_config SmashServer::s_items{}; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): written by main only
 
+// The rules loader only accepts known arenas: the first one is only a safety net
+static const arena_layout &arenaNamed(const std::string &name)
+{
+    const arena_layout *arena = find_arena(name);
+
+    return arena != nullptr ? *arena : ARENAS.front();
+}
+
 SmashServer::SmashServer(engine::net::PacketsQueue<engine::net::Packet> &roomQueue, engine::net::NetworkServer &network)
-    : _roomQueue(roomQueue), _network(network), _rules(s_rules),
-      _items(s_items, item_area{STAGE_POS.x, STAGE_POS.x + STAGE_SIZE.x, ITEM_SPAWN_Y}, std::random_device{}())
+    : _roomQueue(roomQueue), _network(network), _rules(s_rules), _arena(arenaNamed(_rules.arena)),
+      _items(s_items, item_area{_arena.stage.pos.x, _arena.stage.pos.x + _arena.stage.size.x, ITEM_SPAWN_Y},
+          std::random_device{}())
 {
     physics_config physics;
 
