@@ -88,6 +88,17 @@ What the server does after a KO:
 - Outside FIGHTING (WAITING, MATCH_OVER): the fall is free, the life is given back.
 - In every case, an attack in progress is cancelled and the last hitter is forgotten.
 
+## Charged attack
+
+The melee attack starts when ATTACK is released, not when it is pressed ([HandleAttack.cpp](../../src/server/smash/HandleAttack.cpp), [HandleWorld.cpp](../../src/server/smash/HandleWorld.cpp)):
+
+- Pressing ATTACK from IDLE starts a charge. While it charges, the character does not run, jump or turn around. The SNAPSHOT still sends IDLE (or RUN while it slows down).
+- Released before 0.5 s (`CHARGE_TIME`): the normal attack, 8 % (`ATTACK_DAMAGE`), state ATTACK for 0.25 s.
+- Released after 0.5 s: the charged attack, twice the damage (`CHARGED_DAMAGE_SCALE`, so 16 %), same hitbox. The SNAPSHOT sends the state SPECIAL for 0.4 s (`CHARGED_ATTACK_DURATION`), so the client plays the special animation. The knockback is stronger because it grows with the damage of the target.
+- Held 1.5 s (`CHARGE_MAX`): the charged attack goes off by itself. Holding the button longer does nothing until it is pressed again.
+- Being hit, starting a shield, a KO or the end of the fight cancels the charge: nothing goes off.
+- Holding a bomb, ATTACK still throws it at once, with no charge.
+
 ## Shield
 
 Holding SHIELD on the ground puts the character in the SHIELD state ([HandleShield.cpp](../../src/server/smash/HandleShield.cpp)):
