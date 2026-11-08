@@ -209,6 +209,25 @@ static void test_input_ignored_while_hit()
     CHECK(velocity.y == PLAYER_DOWN_INPUT);
 }
 
+static void test_input_stopped_while_attacking()
+{
+    auto world = make_input_world();
+    component::input_actions inputActions;
+
+    inputActions.right = true;
+    inputActions.jump = true;
+    auto attackEntity = spawn_player(world, inputActions, true, component::player_state::ATTACK, vec2{PLAYER_RIGHT_INPUT, 0.F});
+    auto specialEntity = spawn_player(world, inputActions, true, component::player_state::SPECIAL_ATTACK, vec2{PLAYER_RIGHT_INPUT, 0.F});
+
+    world.run_systems(HALF_TICK_DT);
+    auto &velocities = world.get_components<component::velocity>();
+    // pendant une attaque : sur place, même en courant ou en sautant (pas de glissade)
+    for (auto entityId : {attackEntity, specialEntity}) {
+        CHECK(velocities[entityId]->v.x == 0.F);
+        CHECK(velocities[entityId]->v.y == 0.F);
+    }
+}
+
 int main()
 {
     test_position_60px_in_60_ticks();
@@ -218,6 +237,7 @@ int main()
     test_input_run_left_right();
     test_input_jump_only_when_grounded();
     test_input_ignored_while_hit();
+    test_input_stopped_while_attacking();
     std::puts((failures != 0) ? "DES TESTS ECHOUENT" : "tous les tests passent");
     return (failures != 0) ? 1 : 0;
 }
