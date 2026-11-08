@@ -21,39 +21,50 @@ Epitech project B-CPP-500 (R-Type: "a game engine that roars"), final delivery.
 
 ## Requirements
 
-- Linux (required) or Windows
-- A C++20 compiler (GCC or Clang), CMake 3.20 or newer
-- [Conan](https://conan.io/) 2 (dependencies: SFML, Asio, nlohmann_json)
+| | Linux | Windows |
+| --- | --- | --- |
+| Compiler | GCC or Clang with C++20 (tested with GCC 13) | Visual Studio 2022 or newer, workload "Desktop development with C++" (tested with Visual Studio 2026) |
+| CMake | 3.17 or newer | the one installed with Visual Studio |
+| [Conan](https://conan.io/) 2 | `pipx install conan` or `pip install conan` | install [Python](https://www.python.org/), then `pip install conan` |
+
+Conan installs the dependencies: SFML, Asio and nlohmann_json. The first build takes several minutes,
+because Conan builds the ones it cannot download (SFML and its audio and font libraries).
+
+On Linux, Conan also installs the system libraries SFML needs (X11, OpenGL, udev) with the package
+manager, so `build.sh` may ask for your `sudo` password the first time.
 
 ## Build
 
 ```sh
-# Linux
-./build.sh
-
-# Windows
-build.bat
+./build.sh    # Linux
+build.bat     # Windows, from a "Developer Command Prompt for VS" (it puts CMake on the PATH)
 ```
 
-<!-- TODO: confirm that build.sh / build.bat build both binaries, and describe their options if any. -->
+Both scripts build `r-type_server` and `r-type_client` in Release and take no option. They create the
+default Conan profile if there is none, install the dependencies in `build/`, configure CMake with the
+Conan toolchain and build.
 
 Manual build (same result):
 
 ```sh
 conan install . --output-folder=build --build=missing -s build_type=Release -s compiler.cppstd=20
 cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
+cmake --build build -j --config Release
 ```
+
+- Keep `-s compiler.cppstd=20`: the default Conan profile of Visual Studio uses C++14, and SFML 3 refuses it.
+- Linux: give Conan and CMake the **same build type**. Without `-DCMAKE_BUILD_TYPE` the configuration fails.
+- Windows: Visual Studio ignores `CMAKE_BUILD_TYPE`. The build type comes from `--config Release`.
 
 | CMake option | Default | Role |
 | --- | --- | --- |
 | `BUILD_SERVER` | ON | build `r-type_server` |
 | `BUILD_CLIENT` | ON | build `r-type_client` (needs SFML) |
 | `BUILD_TESTS` | OFF | build the tests |
-| `SANITIZERS` | OFF | AddressSanitizer and UBSan on the tests |
+| `SANITIZERS` | OFF | AddressSanitizer and UBSan on the tests (GCC and Clang only) |
 
-The binaries `r-type_server` and `r-type_client` are produced at the root of the repository.
-`./clean.sh` removes the build files.
+The binaries `r-type_server` and `r-type_client` (`.exe` on Windows) are produced at the root of the repository.
+`./clean.sh` removes `build/` and the binaries.
 
 ## Run
 
@@ -67,6 +78,9 @@ Start the server, then one client per player (4 players maximum):
 Run both from the root of the repository: they read `config/` and `assets/` with relative paths.
 Without `config/rules.json` the server uses default rules; without `config/items.json` there are no items.
 `./r-type_server --help` shows the usage.
+
+On Windows, run `r-type_server.exe` and `r-type_client.exe` the same way, from the root. The first time the
+server starts, Windows may ask to let it through the firewall: allow it so that other computers can join.
 
 ## How to play
 
@@ -120,21 +134,25 @@ two snapshots. Network calls go through the engine (`engine_network`, Asio).
 ## Tests
 
 ```sh
-./build_test.sh                # Release build, then runs every test
-./build_test.sh --sanitize     # Debug build with AddressSanitizer and UBSan
-./build_test.sh --clean        # removes build/ first (other options: --debug, --with-client)
+./build_tests.sh                # Release build without the client, then runs every test
+./build_tests.sh --sanitize     # Debug build with AddressSanitizer and UBSan
+./build_tests.sh --clean        # removes build/ first (other options: --debug, --with-client)
 ```
 
-The script installs the Conan dependencies, configures CMake with the Conan toolchain, builds and runs CTest.
-By hand, with the **same build type** for Conan and CMake (a missing `CMAKE_BUILD_TYPE` makes the configuration fail):
+The script (Linux only) installs the Conan dependencies, configures CMake with the Conan toolchain,
+builds and runs CTest. It uses the same `build/` folder as `build.sh`.
+
+By hand, on Linux or Windows:
 
 ```sh
 conan install . --output-folder=build --build=missing -s build_type=Release -s compiler.cppstd=20
 cmake -B build -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_TESTS=ON -DBUILD_CLIENT=OFF
-cmake --build build -j
-ctest --test-dir build --output-on-failure
+cmake --build build -j --config Release
+ctest --test-dir build -C Release --output-on-failure
 ```
+
+On Windows, write the `cmake -B build ...` command on one line (the `\` only works in a Linux shell).
 
 Tests have no window and use numeric values as specification.
 
@@ -148,7 +166,8 @@ Tests have no window and use numeric values as specification.
 ## Contributing
 
 Branches per feature, pull requests reviewed by a teammate, English commit messages,
-milestones tagged. CI builds on Linux and Windows and runs the tests.
+milestones tagged. On every push and pull request to `dev` and `main`, the CI (GitHub Actions) runs
+`build.sh` on Linux and checks that both binaries exist.
 
 ## Authors
 
