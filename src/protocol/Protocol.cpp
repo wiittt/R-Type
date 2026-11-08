@@ -24,6 +24,8 @@ void smashPacket::writeSnapshot(engine::net::Packet &packet, const Snapshot &sna
         packet.encodeAndPushData(player.lives);
         packet.encodeAndPushData(player.damage);
         packet.encodeAndPushData(player.wins);
+        packet.encodeAndPushData(player.skin);
+        packet.encodeAndPushData(player.heldItem);
     }
 
     packet.encodeAndPushData(entityCount);
@@ -57,6 +59,8 @@ smashPacket::Snapshot smashPacket::readSnapshot(engine::net::Packet &packet)
         player.lives = packet.decodeData<uint8_t>();
         player.damage = packet.decodeData<uint16_t>();
         player.wins = packet.decodeData<uint8_t>();
+        player.skin = packet.decodeData<uint8_t>();
+        player.heldItem = packet.decodeData<uint8_t>();
     }
 
     snapshot.entities.resize(packet.decodeData<uint8_t>());

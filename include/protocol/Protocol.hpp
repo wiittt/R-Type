@@ -19,6 +19,8 @@ namespace smashPacket {
 constexpr uint8_t MAX_ENTITIES = 64;
 constexpr uint8_t NO_SLOT = 0xFF;
 constexpr uint16_t NO_TIMER = 0xFFFF; // Snapshot::timeLeft when no time is counting down
+constexpr uint8_t SKIN_COUNT = 4;     // PLAYER_READY: skin from 0 to SKIN_COUNT - 1
+constexpr uint8_t NO_ITEM = 0xFF;     // PlayerInfo::heldItem when the player holds nothing
 
 enum class OpCode : uint8_t {
     // 0x00 to 0x0F : Connection
@@ -58,7 +60,7 @@ namespace Button {
 }
 
 enum class MatchPhase : uint8_t { WAITING, COUNTDOWN, FIGHTING, ROUND_OVER, MATCH_OVER };
-enum class EntityType : uint8_t { PLAYER, PLATFORM, PROJECTILE, ROCK };
+enum class EntityType : uint8_t { PLAYER, PLATFORM, PROJECTILE, ROCK, ITEM, BOMB };
 enum class EntityState : uint8_t { IDLE, RUN, JUMP, ATTACK, SPECIAL, HIT, SHIELD };
 
 struct PlayerInfo {
@@ -66,12 +68,14 @@ struct PlayerInfo {
     uint8_t lives = 0;
     uint16_t damage = 0;    // %
     uint8_t wins = 0;       // rounds won
+    uint8_t skin = 0;       // character chosen with PLAYER_READY
+    uint8_t heldItem = NO_ITEM; // index in config/items.json of the item it holds
 };
 
 struct EntityInfo {
     uint32_t id = 0;
     EntityType type = EntityType::PLAYER;
-    uint8_t slot = NO_SLOT; // player it is or belongs to
+    uint8_t slot = NO_SLOT; // player it is or belongs to. ITEM: index in config/items.json
     EntityState state = EntityState::IDLE;
     uint8_t facingLeft = 0;
     float x = 0.f;
