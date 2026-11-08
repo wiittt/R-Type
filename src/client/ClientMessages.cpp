@@ -39,9 +39,12 @@ void sendJoinRoom(engine::net::NetworkClient &network, uint8_t roomId)
     network.send(packet);
 }
 
-void sendReady(engine::net::NetworkClient &network)
+void sendReady(engine::net::NetworkClient &network, uint8_t skin)
 {
-    network.send(makePacket(OpCode::PLAYER_READY));
+    Packet packet = makePacket(OpCode::PLAYER_READY);
+
+    packet.encodeAndPushData(skin);
+    network.send(packet);
 }
 
 void sendInput(engine::net::NetworkClient &network, uint8_t buttons)

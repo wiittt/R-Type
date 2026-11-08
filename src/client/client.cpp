@@ -544,7 +544,7 @@ int main(int ac, char **av)
         bool inLobby = snapshot && snapshot->phase == MatchPhase::WAITING;
         if (connection == ConnectionState::CONNECTED && inLobby
             && readyClock.getElapsedTime().asSeconds() > CONNECT_RETRY_DELAY) {
-            sendReady(network);
+            sendReady(network, static_cast<uint8_t>(selector.getSelected()));
             readyClock.restart();
         }
 
