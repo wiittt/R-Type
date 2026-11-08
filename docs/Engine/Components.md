@@ -82,7 +82,8 @@ The damage and knockback fields of `hit_box` are game data that stayed in the en
 
 - The horizontal velocity moves toward the wanted speed by `accel` (very high: almost instant). When the character is launched (|vx| > `run_speed`) or glides in the air without pressing a key, it slows down by `drag` instead.
 - `HIT`: no control, only `drag` applies, so a knockback is not overwritten.
-- `SHIELD`, `ATTACK` and `SPECIAL_ATTACK`: the character stops (horizontal velocity 0, no jump), on the ground and in the air. So it does not slide during an attack started while running.
+- `SHIELD` and `ATTACK`: the character stops (horizontal velocity 0, no jump), on the ground and in the air. So it does not slide during an attack started while running.
+- `SPECIAL_ATTACK`: the same on the ground. In the air the character keeps its control, so a shot does not stop it in the middle of a jump.
 - A jump is possible only while `grounded`. Active boosts multiply `run_speed` and `jump_speed`.
 
 `drop_input_system` turns `down` into `drop_through` (0.2 s) when the character stands on the ground, except in `HIT`, `SHIELD`, `ATTACK` and `SPECIAL_ATTACK`. `attack`, `special` and `shield` are handled by the server (combat), not by the engine.

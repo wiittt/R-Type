@@ -82,7 +82,8 @@ Game systems (combat, rocks, rounds) are added **after** `register_physics_syste
 |-----------|-----------|
 | Player controls (on the ground, or pressing a direction) | `move_stats.accel` (very high: run speed in one tick) |
 | Launched (`|vel.x| > run_speed`), gliding in the air without input, or in `HIT` | `move_stats.drag` (1200 px/s² by default) |
-| `SHIELD`, `ATTACK` or `SPECIAL_ATTACK` | none: the horizontal velocity is set to 0, so an attack started while running does not slide |
+| `SHIELD`, `ATTACK`, or `SPECIAL_ATTACK` on the ground | none: the horizontal velocity is set to 0, so an attack started while running does not slide |
+| `SPECIAL_ATTACK` in the air | as when the player controls: a shot in the air does not stop the character |
 
 So a knockback fades along a smooth curve instead of stopping dead. Tune `drag` for the feel
 (lower = longer slide). In `HIT` the player has no control: only the drag applies.
