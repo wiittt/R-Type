@@ -228,6 +228,22 @@ static void test_input_stopped_while_attacking()
     }
 }
 
+static void test_input_free_while_shooting_in_the_air()
+{
+    auto world = make_input_world();
+    component::input_actions inputActions;
+
+    inputActions.right = true;
+    auto airEntity = spawn_player(world, inputActions, false, component::player_state::SPECIAL_ATTACK, vec2{PLAYER_RIGHT_INPUT, 0.F});
+    auto groundEntity = spawn_player(world, inputActions, true, component::player_state::SPECIAL_ATTACK, vec2{PLAYER_RIGHT_INPUT, 0.F});
+
+    world.run_systems(HALF_TICK_DT);
+    auto &velocities = world.get_components<component::velocity>();
+    // un tir en l'air ne bloque pas : le joueur garde le contrôle, au sol il reste sur place
+    CHECK(velocities[airEntity]->v.x == component::move_stats{}.run_speed);
+    CHECK(velocities[groundEntity]->v.x == 0.F);
+}
+
 int main()
 {
     test_position_60px_in_60_ticks();
@@ -238,6 +254,7 @@ int main()
     test_input_jump_only_when_grounded();
     test_input_ignored_while_hit();
     test_input_stopped_while_attacking();
+    test_input_free_while_shooting_in_the_air();
     std::puts((failures != 0) ? "DES TESTS ECHOUENT" : "tous les tests passent");
     return (failures != 0) ? 1 : 0;
 }

@@ -29,10 +29,13 @@ namespace {
     }
 
     //? Bouclier ou attaque en cours : le joueur reste sur place, sinon il glisse pendant l'attaque.
-    auto is_rooted(component::player_state state) -> bool
+    //? En l'air, SPECIAL_ATTACK (le tir) garde le contrôle : pas d'arrêt net en plein saut.
+    auto is_rooted(component::player_state state, bool on_ground) -> bool
     {
-        return state == component::player_state::SHIELD || state == component::player_state::ATTACK
-            || state == component::player_state::SPECIAL_ATTACK;
+        if (state == component::player_state::SPECIAL_ATTACK) {
+            return on_ground;
+        }
+        return state == component::player_state::SHIELD || state == component::player_state::ATTACK;
     }
 }
 
@@ -55,7 +58,7 @@ void input_system(registry &reg,
             continue;
         }
         //? Bouclier ou attaque : ne bouge pas (ni course ni saut)
-        if (is_rooted(status.current)) {
+        if (is_rooted(status.current, ground.on_ground)) {
             vel.v.x = 0.F;
             continue;
         }
@@ -84,7 +87,8 @@ void drop_input_system(registry & /*reg*/,
     sparse_array<component::drop_through> &drops)
 {
     for (auto &&[input, status, ground, drop] : zipper(inputs, states, grounds, drops)) {
-        bool const busy = status.current == component::player_state::HIT || is_rooted(status.current);
+        bool const busy = status.current == component::player_state::HIT
+            || is_rooted(status.current, ground.on_ground);
 
         if (busy || !input.down || !ground.on_ground) {
             continue;
