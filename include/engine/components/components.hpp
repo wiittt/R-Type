@@ -22,7 +22,8 @@
         struct position      { vec2 p; };                // px, coin haut-gauche
         struct velocity      { vec2 v; };                // px/s
         struct gravity_scale { float scale = 1.F; };     // 1 joueur, 0 projectile droit
-        struct grounded      { bool grounded = false; }; // écrit par le système de collisions
+        //? Jamais un champ du même nom que sa struct : MSVC (Windows) ne le compile pas.
+        struct grounded      { bool on_ground = false; }; // écrit par le système de collisions
 
         //? Collisions
         struct collider      { vec2 size; vec2 offset; };// corps physique, relatif à position

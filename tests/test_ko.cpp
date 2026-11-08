@@ -76,7 +76,7 @@ namespace {
         w.reg.add_component(ent, component::spawn_point{SPAWN});
     }
 
-    auto lives_of(world &worldState) -> int { return worldState.reg.get_components<component::lives>()[worldState.player]->lives; }
+    auto lives_of(world &worldState) -> int { return worldState.reg.get_components<component::lives>()[worldState.player]->count; }
     auto pos_of(world &worldState) -> vec2 { return worldState.reg.get_components<component::position>()[worldState.player]->p; }
 
     void test_inside_the_arena_nothing_happens()
@@ -110,7 +110,7 @@ namespace {
             auto const &vel = w.reg.get_components<component::velocity>()[w.player]->v;
             CHECK(vel.x == ZERO_VELOCITY && vel.y == ZERO_VELOCITY);
             CHECK(w.reg.get_components<component::damage>()[w.player]->percentage == ZERO_VELOCITY);
-            CHECK(w.reg.get_components<component::state>()[w.player]->state == component::player_state::IDLE);
+            CHECK(w.reg.get_components<component::state>()[w.player]->current == component::player_state::IDLE);
             CHECK(!w.reg.get_components<component::previous_position>()[w.player]->initialized);
         }
     }
@@ -144,7 +144,7 @@ namespace {
         world w;
         setup(w, vec2{START_RIGHT_X, START_RESPAWN_Y}, PLAYER_ELIMINATED_LIVES);
         w.reg.run_systems(DT);
-        w.reg.get_components<component::state>()[w.player]->state = component::player_state::IDLE;
+        w.reg.get_components<component::state>()[w.player]->current = component::player_state::IDLE;
         w.reg.get_components<component::input_actions>()[w.player]->right = true;
         w.reg.run_systems(DT);
         CHECK(w.reg.get_components<component::velocity>()[w.player]->v.x == ZERO_VELOCITY);

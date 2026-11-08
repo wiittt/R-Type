@@ -60,7 +60,7 @@ namespace {
         register_physics_systems(reg);
         auto player = spawn_player(reg, vec2{0.F, 0.F}, 0.F);
         auto &velocityX = reg.get_components<component::velocity>()[player]->v.x;
-        auto &state = reg.get_components<component::state>()[player]->state;
+        auto &state = reg.get_components<component::state>()[player]->current;
 
         // Launched at 800 px/s, in HIT, then back to IDLE with no input.
         velocityX = KNOCKBACK_SPEED;
@@ -95,7 +95,7 @@ namespace {
         reg.run_systems(DT);
         CHECK(near(reg.get_components<component::velocity>()[player]->v.x, PLAYER_X_SPEED));
         reg.get_components<component::input_actions>()[player]->right = false;
-        reg.get_components<component::grounded>()[player]->grounded = true; // on the ground: stops at once
+        reg.get_components<component::grounded>()[player]->on_ground = true; // on the ground: stops at once
         reg.run_systems(DT);
         // grounded is rewritten by the collision system each tick: it is false again here (no floor)
         CHECK(reg.get_components<component::velocity>()[player]->v.x < 400.F);
@@ -113,7 +113,7 @@ namespace {
             reg.run_systems(DT);
         }
         CHECK(near(reg.get_components<component::position>()[player]->p.y + PLAYER_HEIGHT, PLATFORM_Y));
-        CHECK(reg.get_components<component::grounded>()[player]->grounded);
+        CHECK(reg.get_components<component::grounded>()[player]->on_ground);
     }
 
     void test_pass_through_from_below()
@@ -134,7 +134,7 @@ namespace {
             reg.run_systems(DT);
         }
         CHECK(near(reg.get_components<component::position>()[player]->p.y + PLAYER_HEIGHT, PLATFORM_Y));
-        CHECK(reg.get_components<component::grounded>()[player]->grounded);
+        CHECK(reg.get_components<component::grounded>()[player]->on_ground);
     }
 
     void test_drop_through_with_down()
@@ -148,7 +148,7 @@ namespace {
         for (int tick = 0; tick < 5; ++tick) {          // standing on the platform
             reg.run_systems(DT);
         }
-        CHECK(reg.get_components<component::grounded>()[player]->grounded);
+        CHECK(reg.get_components<component::grounded>()[player]->on_ground);
         reg.get_components<component::input_actions>()[player]->down = true;
         reg.run_systems(DT);
         reg.get_components<component::input_actions>()[player]->down = false;
@@ -156,7 +156,7 @@ namespace {
             reg.run_systems(DT);
         }
         CHECK(reg.get_components<component::position>()[player]->p.y > 320.F);
-        CHECK(!reg.get_components<component::grounded>()[player]->grounded);
+        CHECK(!reg.get_components<component::grounded>()[player]->on_ground);
         CHECK(near(reg.get_components<component::drop_through>()[player]->time_left, 0.F));
     }
 
