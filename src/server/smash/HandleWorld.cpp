@@ -81,17 +81,26 @@ void SmashServer::applyInputs()
         updateShield(player, input.shield); // before the attacks: a shield blocks them
         bool idle = states[player.entity]->current == component::player_state::IDLE;
 
-        if (input.left != input.right && idle)
+        if (player.charge && (!idle || !canPlay(player)))
+            player.charge.reset();
+        if (input.left != input.right && idle && !player.charge)
             player.facingLeft = input.left; // no turning during attack, hit or shield
         if (input.attack && !player.attackHeld && idle) {
             // holding a bomb: ATTACK throws it instead of hitting
             if (!throw_held_item(_registry, player.entity, player.facingLeft, _items.config()))
-                startAttack(player);
+                player.charge = 0.F;
         }
-        else if (input.special && !player.specialHeld && idle)
+        else if (player.charge && !input.attack)
+            releaseCharge(player);
+        else if (input.special && !player.specialHeld && idle && !player.charge)
             startSpecial(player);
         player.attackHeld = input.attack;
         player.specialHeld = input.special;
+        if (player.charge) {
+            input.left = false;
+            input.right = false;
+            input.jump = false;
+        }
     }
 }
 
