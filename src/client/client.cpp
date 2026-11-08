@@ -27,6 +27,7 @@
 #include "client/SpriteRenderer.hpp"
 #include "client/client.hpp"
 #include "engine/config/config_loader.hpp"
+#include "engine/render/camera.hpp"
 
 // assets: the config shared with the server, read from the root of the repository
 constexpr const char *CONFIG_PATH = "config/engine.json";
@@ -201,11 +202,33 @@ uint8_t readButtons(const Controls &controls, bool windowFocused)
     return controls.readKeyboard() | readController();
 }
 
-// the game is always WIDTH x HEIGHT like on the server
-// it keeps its shape, with bars on the sides if the window is not 16:9
-sf::View gameView(sf::Vector2u windowSize)
+// camera: the whole arena, WIDTH x HEIGHT like on the server
+const engine::camera FULL_ARENA{vec2{WIDTH / 2.f, HEIGHT / 2.f}, vec2{static_cast<float>(WIDTH), static_cast<float>(HEIGHT)}};
+
+// camera: the engine frames every character still in the arena, like in Smash
+// it zooms in when they are close and zooms out when they are far, the whole arena if nobody is there
+engine::camera cameraTarget(const Snapshot &snapshot, const engine::camera_config &config)
 {
-    sf::View view(sf::FloatRect({0.f, 0.f}, {static_cast<float>(WIDTH), static_cast<float>(HEIGHT)}));
+    std::vector<engine::aabb> players;
+
+    for (const EntityInfo &entity : snapshot.entities) {
+        if (entity.type != EntityType::PLAYER)
+            continue;
+        vec2 topLeft{entity.x, entity.y};
+        vec2 size{static_cast<float>(entity.width), static_cast<float>(entity.height)};
+        players.push_back(engine::aabb{topLeft, topLeft + size});
+    }
+    std::optional<engine::camera> target = engine::target_camera(players, config);
+    if (!target)
+        return FULL_ARENA;
+    return *target;
+}
+
+// the part of the world the camera shows, in the window
+// it keeps its shape, with bars on the sides if the window is not 16:9
+sf::View gameView(sf::Vector2u windowSize, const engine::camera &camera)
+{
+    sf::View view({camera.center.x, camera.center.y}, {camera.size.x, camera.size.y});
 
     if (windowSize.x == 0 || windowSize.y == 0)
         return view;
@@ -551,6 +574,10 @@ int main(int ac, char **av)
     uint16_t snapshotSequence = 0;
     unsigned int lostPackets = 0;
 
+    // camera: where it looks now, it moves toward its target a bit every frame
+    engine::camera camera = FULL_ARENA;
+    sf::Clock frameClock;
+
     sf::Clock retryClock;
     sf::Clock readyClock;
 
@@ -669,10 +696,19 @@ int main(int ac, char **av)
 
         window.clear(sf::Color(20, 20, 40));
 
-        // the animated background and the game, with the game view
-        window.setView(gameView(window.getSize()));
+        // camera: follows the characters smoothly, with the time and not the frames
+        float frameTime = frameClock.restart().asSeconds();
+        if (connection == ConnectionState::CONNECTED && snapshot)
+            camera = engine::update_camera(camera, cameraTarget(*snapshot, config.camera),
+                config.camera.follow_speed, frameTime);
+
+        // the animated background does not zoom: it always fills the game view
+        window.setView(gameView(window.getSize(), FULL_ARENA));
         drawBackground(window, worldTextures, backgroundClock.getElapsedTime().asSeconds());
+
+        // the game, seen through the camera
         if (connection == ConnectionState::CONNECTED && snapshot) {
+            window.setView(gameView(window.getSize(), camera));
             drawEntities(window, hud, skins, worldTextures, *snapshot, mySlot, selector.getSelected(), colorblind);
         }
 
