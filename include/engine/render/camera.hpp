@@ -35,6 +35,31 @@
             float follow_speed = DEFAULT_CAMERA_FOLLOW_SPEED;         // 1/s : plus grand = caméra plus nerveuse
         };
 
+        constexpr float DEFAULT_SHAKE_MAX_OFFSET = 24.F;  // px (monde) à trauma 1, caméra au zoom max
+        constexpr float DEFAULT_SHAKE_DECAY      = 1.5F;  // trauma perdu par seconde
+        constexpr float DEFAULT_SHAKE_FREQUENCY  = 40.F;  // rad/s de l'oscillation
+
+        //? Tremblement : 'trauma' 0..1 (0 = calme). L'amplitude suit trauma² : les petits coups
+        //? restent discrets, les gros (KO) secouent fort. Aucun hasard : déterministe.
+        struct shake_state  { float trauma = 0.F; float time = 0.F; };
+        struct shake_config {
+            float max_offset      = DEFAULT_SHAKE_MAX_OFFSET;
+            float decay           = DEFAULT_SHAKE_DECAY;
+            float frequency       = DEFAULT_SHAKE_FREQUENCY;
+            float reference_width = DEFAULT_CAMERA_MIN_WIDTH; // largeur visible où max_offset est exact
+        };
+
+        //? Ajoute du trauma (cumulatif, plafonné à 1). Ex : coup 0.3, gros coup 0.6, KO 1.
+        void add_shake(shake_state &state, float amount);
+
+        //? Avance le temps et fait décroître le trauma (jamais sous 0). A appeler à chaque frame.
+        void update_shake(shake_state &state, shake_config const &config, float delta_time);
+
+        //? Décalage MONDE à ajouter à camera.center. Proportionnel au zoom : même effet à l'écran
+        //? caméra proche ou éloignée.
+        [[nodiscard]] auto shake_offset(shake_state const &state, shake_config const &config,
+            camera const &view) -> vec2;
+
         //? Cadre les boîtes données. Vide => std::nullopt (la caméra ne bouge pas).
         [[nodiscard]] auto target_camera(std::vector<aabb> const &targets,
             camera_config const &config) -> std::optional<camera>;
