@@ -14,6 +14,7 @@
 namespace Button = smashPacket::Button;
 using engine::net::Packet;
 using smashPacket::EntityInfo;
+using smashPacket::EntityState;
 using smashPacket::EntityType;
 using smashPacket::MatchPhase;
 using smashPacket::OpCode;
@@ -35,6 +36,8 @@ inline constexpr uint8_t ROOM_MIN_PLAYERS = 2;
 // PS5 controller, numbers of the buttons on Linux
 inline constexpr unsigned int CONTROLLER_ID = 0;
 inline constexpr float STICK_DEADZONE = 30.f;
+// pushed far down, so running with the stick a bit down does not drop the player
+inline constexpr float STICK_DOWN_DEADZONE = 60.f;
 inline constexpr unsigned int PS_CROSS = 0;
 inline constexpr unsigned int PS_CIRCLE = 1;
 inline constexpr unsigned int PS_SQUARE = 3;

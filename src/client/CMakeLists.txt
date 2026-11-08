@@ -2,14 +2,19 @@ set(TARGET_CLIENT r-type_client)
 
 set(SRC_CLIENT
     ${PROJECT_SOURCE_DIR}/src/client/client.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/Assets.cpp
     ${PROJECT_SOURCE_DIR}/src/client/Audio.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/Background.cpp
     ${PROJECT_SOURCE_DIR}/src/client/CharacterSelect.cpp
     ${PROJECT_SOURCE_DIR}/src/client/ClientMessages.cpp
     ${PROJECT_SOURCE_DIR}/src/client/Colors.cpp
     ${PROJECT_SOURCE_DIR}/src/client/Controls.cpp
     ${PROJECT_SOURCE_DIR}/src/client/Hud.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/Input.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/Screens.cpp
     ${PROJECT_SOURCE_DIR}/src/client/SnapshotSounds.cpp
     ${PROJECT_SOURCE_DIR}/src/client/SpriteRenderer.cpp
+    ${PROJECT_SOURCE_DIR}/src/client/Views.cpp
     ${PROJECT_SOURCE_DIR}/src/client/World.cpp
 )
 
