@@ -47,7 +47,7 @@ namespace {
     auto can_be_hit(std::size_t idx, component::lives const &life,
         sparse_array<component::eliminated> const &out) -> bool
     {
-        return life.lives > 0 && !(idx < out.size() && out[idx]);
+        return life.count > 0 && !(idx < out.size() && out[idx]);
     }
 
     auto distance_to_box(vec2 point, aabb const &box) -> float
@@ -64,7 +64,7 @@ namespace {
         if (thing.prev_velocity.x != 0.F && vel.v.x == 0.F) {
             vel.v.x = -thing.prev_velocity.x * thing.bounce;
         }
-        if (ground.grounded && thing.prev_velocity.y > 0.F) {
+        if (ground.on_ground && thing.prev_velocity.y > 0.F) {
             float const speed = thing.prev_velocity.y * thing.bounce;
 
             vel.v.y = speed >= BOMB_MIN_BOUNCE_SPEED ? -speed : 0.F;
@@ -106,7 +106,7 @@ void pickup_system(registry &reg,
     }
     for (auto const &thing : found) {
         for (auto &&[pidx, ppos, pcol, plives, pdmg] : indexed_zipper(positions, colliders, lives, damages)) {
-            if (plives.lives <= 0 || (pidx < out.size() && out[pidx])) {
+            if (plives.count <= 0 || (pidx < out.size() && out[pidx])) {
                 continue;
             }
             if (!overlaps(thing.box, make_aabb({.pos=ppos.p, .offset=pcol.offset, .size=pcol.size}))) {

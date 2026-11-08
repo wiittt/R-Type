@@ -95,7 +95,7 @@ static void run(registry &r, int ticks)
 
 static auto pos_of(registry &r, entity_t e) -> vec2 { return r.get_components<component::position>()[e]->p; }
 static auto vel_of(registry &r, entity_t e) -> vec2 { return r.get_components<component::velocity>()[e]->v; }
-static auto grounded_of(registry &r, entity_t e) -> bool { return r.get_components<component::grounded>()[e]->grounded; }
+static auto grounded_of(registry &r, entity_t e) -> bool { return r.get_components<component::grounded>()[e]->on_ground; }
 
 static void test_lands_on_floor_and_stays()
 {

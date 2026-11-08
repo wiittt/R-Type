@@ -11,19 +11,21 @@
 
 // World (ECS)
 
+// The stage of the arena is solid, its platforms are one-way
 void SmashServer::spawnStage()
 {
     entity_t stage = _registry.spawn_entity();
 
-    _registry.add_component(stage, component::position{STAGE_POS});
-    _registry.add_component(stage, component::collider{STAGE_SIZE, vec2{}});
+    _registry.add_component(stage, component::position{_arena.stage.pos});
+    _registry.add_component(stage, component::collider{_arena.stage.size, vec2{}});
     _registry.add_component(stage, component::solid{});
+    for (const arena_rect &rect : _arena.platforms) {
+        entity_t platform = _registry.spawn_entity();
 
-    entity_t platform = _registry.spawn_entity();
-
-    _registry.add_component(platform, component::position{PLATFORM_POS});
-    _registry.add_component(platform, component::collider{PLATFORM_SIZE, vec2{}});
-    _registry.add_component(platform, component::one_way{});
+        _registry.add_component(platform, component::position{rect.pos});
+        _registry.add_component(platform, component::collider{rect.size, vec2{}});
+        _registry.add_component(platform, component::one_way{});
+    }
 
     entity_t arena = _registry.spawn_entity();
 
@@ -51,11 +53,11 @@ std::size_t SmashServer::spawnCharacter(uint8_t slot)
 }
 
 // The stage is split in MAX_PLAYERS columns, one per slot
-vec2 SmashServer::spawnPoint(uint8_t slot)
+vec2 SmashServer::spawnPoint(uint8_t slot) const
 {
-    float column = STAGE_SIZE.x / MAX_PLAYERS;
+    float column = _arena.stage.size.x / MAX_PLAYERS;
 
-    return {STAGE_POS.x + (static_cast<float>(slot) + 0.5F) * column - PLAYER_SIZE.x / 2.F, SPAWN_Y};
+    return {_arena.stage.pos.x + (static_cast<float>(slot) + 0.5F) * column - PLAYER_SIZE.x / 2.F, SPAWN_Y};
 }
 
 // Gives the buttons of the last PLAYER_INPUT to input_system
@@ -77,19 +79,28 @@ void SmashServer::applyInputs()
         input.special = (buttons & smashPacket::Button::SPECIAL) != 0;
         input.shield = (buttons & smashPacket::Button::SHIELD) != 0;
         updateShield(player, input.shield); // before the attacks: a shield blocks them
-        bool idle = states[player.entity]->state == component::player_state::IDLE;
+        bool idle = states[player.entity]->current == component::player_state::IDLE;
 
-        if (input.left != input.right && idle)
+        if (player.charge && (!idle || !canPlay(player)))
+            player.charge.reset();
+        if (input.left != input.right && idle && !player.charge)
             player.facingLeft = input.left; // no turning during attack, hit or shield
         if (input.attack && !player.attackHeld && idle) {
             // holding a bomb: ATTACK throws it instead of hitting
             if (!throw_held_item(_registry, player.entity, player.facingLeft, _items.config()))
-                startAttack(player);
+                player.charge = 0.F;
         }
-        else if (input.special && !player.specialHeld && idle)
+        else if (player.charge && !input.attack)
+            releaseCharge(player);
+        else if (input.special && !player.specialHeld && idle && !player.charge)
             startSpecial(player);
         player.attackHeld = input.attack;
         player.specialHeld = input.special;
+        if (player.charge) {
+            input.left = false;
+            input.right = false;
+            input.jump = false;
+        }
     }
 }
 
@@ -98,7 +109,7 @@ void SmashServer::rememberLives()
     auto &lives = _registry.get_components<component::lives>();
 
     for (auto &entry : _players)
-        entry.second.livesBeforeStep = lives[entry.second.entity]->lives;
+        entry.second.livesBeforeStep = lives[entry.second.entity]->count;
 }
 
 void SmashServer::applyKnockOuts()
@@ -108,7 +119,7 @@ void SmashServer::applyKnockOuts()
     for (auto &entry : _players) {
         Player &player = entry.second;
 
-        if (lives[player.entity]->lives < player.livesBeforeStep)
+        if (lives[player.entity]->count < player.livesBeforeStep)
             onKnockOut(player);
     }
 }
@@ -126,7 +137,7 @@ void SmashServer::placeAtSpawn(Player &player)
     _registry.add_component(character, component::velocity{});
     _registry.add_component(character, component::collider{PLAYER_SIZE, vec2{}}); // back if it was removed
     _registry.get_components<component::damage>()[player.entity]->percentage = 0.F;
-    _registry.get_components<component::state>()[player.entity]->state = component::player_state::IDLE;
+    _registry.get_components<component::state>()[player.entity]->current = component::player_state::IDLE;
 }
 
 // Out of lives: no body and no velocity, so the physics, the hits and the snapshot skip its character
@@ -136,7 +147,7 @@ void SmashServer::removeFromArena(Player &player)
 
     endAttack(player);
     player.stateTimer = 0.F;
-    _registry.get_components<component::state>()[player.entity]->state = component::player_state::IDLE;
+    _registry.get_components<component::state>()[player.entity]->current = component::player_state::IDLE;
     _registry.remove_component<component::velocity>(character);
     _registry.remove_component<component::collider>(character);
 }

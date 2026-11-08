@@ -125,7 +125,7 @@ void SmashServer::resetPlayers()
         placeAtSpawn(player);
         player.kos = 0;
         player.falls = 0;
-        lives[player.entity]->lives = startLives();
+        lives[player.entity]->count = startLives();
     }
 }
 
@@ -143,7 +143,7 @@ void SmashServer::onKnockOut(Player &player)
         }
     }
     if (!fighting || _rules.end == match_end::TIMER) {
-        _registry.get_components<component::lives>()[player.entity]->lives += 1;
+        _registry.get_components<component::lives>()[player.entity]->count += 1;
         if (isEliminated(player)) {
             _registry.remove_component<component::eliminated>(character);
             placeAtSpawn(player);

@@ -51,7 +51,7 @@ void SmashServer::updateRocks(float dt)
 
 void SmashServer::spawnRock()
 {
-    std::uniform_real_distribution<float> spot(STAGE_POS.x, STAGE_POS.x + STAGE_SIZE.x - ROCK_SIZE.x);
+    std::uniform_real_distribution<float> spot(_arena.stage.pos.x, _arena.stage.pos.x + _arena.stage.size.x - ROCK_SIZE.x);
     entity_t rock = _registry.spawn_entity();
 
     _registry.add_component(rock, component::position{vec2{spot(_random), -ROCK_SIZE.y}});

@@ -27,6 +27,13 @@ namespace {
     {
         return left > 0.F ? base * mult : base;
     }
+
+    //? Bouclier ou attaque en cours : le joueur reste sur place, sinon il glisse pendant l'attaque.
+    auto is_rooted(component::player_state state) -> bool
+    {
+        return state == component::player_state::SHIELD || state == component::player_state::ATTACK
+            || state == component::player_state::SPECIAL_ATTACK;
+    }
 }
 
 void input_system(registry &reg,
@@ -43,12 +50,12 @@ void input_system(registry &reg,
         if (idx < out.size() && out[idx]) {
             continue;
         }
-        if (status.state == component::player_state::HIT) {
+        if (status.current == component::player_state::HIT) {
             vel.v.x = approach(vel.v.x, 0.F, speeds.drag * reg.dt());
             continue;
         }
-        //? Bouclier : ne bouge pas (ni course ni saut)
-        if (status.state == component::player_state::SHIELD) {
+        //? Bouclier ou attaque : ne bouge pas (ni course ni saut)
+        if (is_rooted(status.current)) {
             vel.v.x = 0.F;
             continue;
         }
@@ -60,11 +67,11 @@ void input_system(registry &reg,
             jump_speed = boosted(jump_speed, boosts[idx]->jump_mult, boosts[idx]->jump_left);
         }
         bool const launched = std::abs(vel.v.x) > run_speed;
-        bool const gliding = !ground.grounded && direction == 0.F;
+        bool const gliding = !ground.on_ground && direction == 0.F;
         auto const rate = (launched || gliding) ? speeds.drag : speeds.accel;
 
         vel.v.x = approach(vel.v.x, direction * run_speed, rate * reg.dt());
-        if (input.jump && ground.grounded) {
+        if (input.jump && ground.on_ground) {
             vel.v.y = -jump_speed;
         }
     }
@@ -77,10 +84,9 @@ void drop_input_system(registry & /*reg*/,
     sparse_array<component::drop_through> &drops)
 {
     for (auto &&[input, status, ground, drop] : zipper(inputs, states, grounds, drops)) {
-        bool const busy = status.state == component::player_state::HIT
-            || status.state == component::player_state::SHIELD;
+        bool const busy = status.current == component::player_state::HIT || is_rooted(status.current);
 
-        if (busy || !input.down || !ground.grounded) {
+        if (busy || !input.down || !ground.on_ground) {
             continue;
         }
         drop.time_left = component::DEFAULT_DROP_TIME;
@@ -108,7 +114,7 @@ void ko_system(registry &reg,
         return;
     }
     for (auto &&[idx, pos, vel, col, life, spawn] : indexed_zipper(positions, velocities, colliders, lives, spawns)) {
-        if (life.lives <= 0) {
+        if (life.count <= 0) {
             continue;
         }
         auto const body = make_aabb(aabb_config{.pos=pos.p, .offset=col.offset, .size=col.size});
@@ -119,9 +125,9 @@ void ko_system(registry &reg,
             && center_y >= arena->min.y && center_y <= arena->max.y) {
             continue;
         }
-        --life.lives;
+        --life.count;
         vel.v = vec2{};
-        if (life.lives <= 0) {
+        if (life.count <= 0) {
             reg.add_component_later(registry::entity_from_index(idx), component::eliminated{});
             continue;
         }
@@ -130,7 +136,7 @@ void ko_system(registry &reg,
             damages[idx]->percentage = 0.F;
         }
         if (idx < states.size() && states[idx]) {
-            states[idx]->state = component::player_state::IDLE;
+            states[idx]->current = component::player_state::IDLE;
         }
         if (idx < previous_positions.size() && previous_positions[idx]) {
             previous_positions[idx]->initialized = false;

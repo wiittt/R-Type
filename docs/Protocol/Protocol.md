@@ -384,6 +384,7 @@ Client → server. The buttons the player currently holds down.
 - The client SHOULD send it **every frame** while in a room, even when nothing changed. It is also the heartbeat that tells the server the client is still alive.
 - The server keeps the newest value it received and applies it at every tick. A lost PLAYER_INPUT is replaced by the next one. A late or duplicated one is ignored, using its [sequence number](#sequence-numbers).
 - Actions that should happen once per press (ATTACK, SPECIAL) are detected by the server when the bit goes from 0 to 1. Holding the button does not repeat the attack.
+- ATTACK is charged: the melee attack goes off when the bit goes back to 0, and does twice the damage if the button was held at least 0.5 s. See [Charged attack](../Server/Rules.md#charged-attack).
 
 Example: RIGHT and JUMP held gives `20 06`.
 
@@ -511,7 +512,7 @@ These are the keys of our client. Keys are chosen by the client and are not part
 | Value | Name | |
 |---|---|---|
 | 0 | PLAYER | A character. `slot` is its player |
-| 1 | PLATFORM | Ground. The stage is solid. The smaller platform in the middle is one-way: characters jump through it from below, land on it from above, and drop through it with DOWN. Projectiles fly through it, rocks break on it |
+| 1 | PLATFORM | Ground. The stage is solid. The smaller platforms above it are one-way: characters jump through them from below, land on them from above, and drop through them with DOWN. Projectiles fly through them, rocks break on them. Their number and place depend on the arena of the server (see [Arenas](../Server/Rules.md#arenas)) |
 | 2 | PROJECTILE | A ranged attack. `slot` is the player who shot it |
 | 3 | ROCK | A falling rock (arena event). `slot` is `0xFF`. See [Match](#match) |
 | 4 | ITEM | An item on the ground. `slot` is the index of its definition in `config/items.json`, which gives its `texture`. A player who touches it picks it up |
@@ -525,7 +526,7 @@ These are the keys of our client. Keys are chosen by the client and are not part
 | 1 | RUN | Moving on the ground |
 | 2 | JUMP | In the air |
 | 3 | ATTACK | Melee attack |
-| 4 | SPECIAL | Shooting a projectile |
+| 4 | SPECIAL | Shooting a projectile, or a charged melee attack |
 | 5 | HIT | Stunned after being hit |
 | 6 | SHIELD | Shielding on the ground: does not move or attack, every hit is blocked. See [Match rules](../Server/Rules.md#shield) |
 

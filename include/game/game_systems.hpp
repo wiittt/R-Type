@@ -17,7 +17,7 @@
 
     //? Vitesse X : le joueur la rapproche de la vitesse voulue (accel), mais un élan (knockback,
     //? planer en l'air) ne décroît que de 'drag' par seconde : plus d'arrêt net. + saut.
-    //? En SHIELD : vitesse X à 0 et pas de saut.
+    //? En SHIELD, ATTACK ou SPECIAL_ATTACK : vitesse X à 0 et pas de saut.
     void input_system(registry &,
         sparse_array<component::input_actions> const &,
         sparse_array<component::move_stats> const &,
@@ -27,7 +27,7 @@
         sparse_array<component::boost> const &);
 
     //? "Bas" appuyé en étant au sol : l'entité ignore les plateformes traversables un court instant.
-    //? Rien en HIT ni en SHIELD.
+    //? Rien en HIT, en SHIELD ni pendant une attaque.
     void drop_input_system(registry &,
         sparse_array<component::input_actions> const &,
         sparse_array<component::state> const &,

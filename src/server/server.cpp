@@ -130,6 +130,7 @@ static void printRules(const game_rules &rules)
         std::cout << rules.lives << " lives, last one standing wins\n";
     else
         std::cout << rules.time_limit << " s timer, best KOs - falls wins\n";
+    std::cout << "Arena: " << rules.arena << "\n";
 }
 
 static void printItems(const items_config &items)

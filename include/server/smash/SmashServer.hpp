@@ -17,6 +17,7 @@
 #include "engine/ecs/registry.hpp"
 #include "engine/math/vec2.hpp"
 #include "engine/network/NetworkServer.hpp"
+#include "game/arenas.hpp"
 #include "game/item_systems.hpp"
 #include "game/items_config.hpp"
 #include "game/rules.hpp"
@@ -28,12 +29,9 @@ class SmashServer {
         static constexpr uint8_t MAX_PLAYERS = 4;
         // No timeout here: the RoomManager forgets a silent client and sends this room a DISCONNECT
 
-        // Arena in px, the client window is 1280x720
-        static constexpr vec2 STAGE_POS{240.F, 560.F};
-        static constexpr vec2 STAGE_SIZE{800.F, 60.F};
+        // Arena in px, the client window is 1280x720. The stage and the platforms come from the
+        // arena chosen in the rules (game/arenas.hpp), the rest is the same for every arena.
         static constexpr vec2 PLAYER_SIZE{50.F, 80.F};
-        static constexpr vec2 PLATFORM_POS{490.F, 410.F};
-        static constexpr vec2 PLATFORM_SIZE{300.F, 20.F};
         static constexpr float SPAWN_Y = 300.F;
         static constexpr vec2 ARENA_MIN{-300.F, -600.F};
         static constexpr vec2 ARENA_MAX{1580.F, 1040.F};
@@ -52,6 +50,11 @@ class SmashServer {
         static constexpr float ATTACK_KNOCKBACK_SCALE = 8.F; // px/s more per % of the target
         static constexpr vec2 KNOCKBACK_DIR{0.8F, -0.6F}; // up and away, for an attacker facing right
         static constexpr float HITSTUN = 0.3F;            // s without control after being hit
+
+        static constexpr float CHARGE_TIME = 0.5F;
+        static constexpr float CHARGE_MAX = 1.5F;
+        static constexpr float CHARGED_DAMAGE_SCALE = 2.F;
+        static constexpr float CHARGED_ATTACK_DURATION = 0.4F;
 
         // Special attack: a projectile shot straight ahead
         static constexpr vec2 PROJECTILE_SIZE{20.F, 12.F};
@@ -106,7 +109,7 @@ class SmashServer {
         // World (ECS) (HandleWorld.cpp)
         void spawnStage();
         std::size_t spawnCharacter(uint8_t slot);
-        static vec2 spawnPoint(uint8_t slot);
+        vec2 spawnPoint(uint8_t slot) const;
         void applyInputs();
         void rememberLives();
         void applyKnockOuts();
@@ -114,7 +117,8 @@ class SmashServer {
         void removeFromArena(Player &player);
 
         // Basic attack and hits (HandleAttack.cpp)
-        void startAttack(Player &player);
+        void startAttack(Player &player, bool charged);
+        void releaseCharge(Player &player);
         void endAttack(Player &player);
         void updateCombat(float dt);
         void applyHits(Player &attacker);
@@ -166,6 +170,7 @@ class SmashServer {
         std::atomic<bool> _running{true};
 
         const game_rules _rules; // copied from s_rules: a room keeps its rules until it closes
+        const arena_layout &_arena; // stage and platforms of _rules.arena, before _items that uses it
         float _phaseTimer = 0.F; // s left in COUNTDOWN, FIGHTING (timer mode) or MATCH_OVER
         uint8_t _round = 0;
         uint8_t _winner = smashPacket::NO_SLOT;

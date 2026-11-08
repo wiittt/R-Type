@@ -1,6 +1,6 @@
 # Match rules
 
-The rules of a match (gravity, lives, how the match ends) are read from a JSON file when the server starts. Every room created afterwards uses them.
+The rules of a match (gravity, lives, how the match ends, arena) are read from a JSON file when the server starts. Every room created afterwards uses them.
 
 Code: [rules.hpp](../../include/game/rules.hpp), [rules.cpp](../../src/game/rules.cpp) (file loading), [HandleMatch.cpp](../../src/server/smash/HandleMatch.cpp) (match flow)
 
@@ -27,7 +27,8 @@ Code: [rules.hpp](../../include/game/rules.hpp), [rules.cpp](../../src/game/rule
     "gravity": 2000,
     "lives": 3,
     "mode": "lives",
-    "time_limit": 180
+    "time_limit": 180,
+    "arena": "classic"
 }
 ```
 
@@ -37,10 +38,26 @@ Code: [rules.hpp](../../include/game/rules.hpp), [rules.cpp](../../src/game/rule
 | `lives` | integer | 3 | 1 to 99 | `lives` mode |
 | `mode` | string | `"lives"` | `"lives"` or `"timer"` | |
 | `time_limit` | number (s) | 180 | 1 to 3600 | `timer` mode |
+| `arena` | string | `"classic"` | `"classic"` or `"twin"` (see [Arenas](#arenas)) | both modes |
 
 - A missing field keeps its default value.
 - An unknown field is an error, so a typo is never ignored silently.
 - A field of the other mode is allowed and ignored (for example `time_limit` in `lives` mode), so switching mode only means changing `mode`.
+
+## Arenas
+
+An arena is a solid stage and one-way platforms above it, defined in [arenas.hpp](../../include/game/arenas.hpp). Positions are in px, in the 1280x720 window of the client.
+
+| Name | Stage (x, y, width × height) | One-way platforms |
+| --- | --- | --- |
+| `classic` | 240, 560, 800 × 60 | one in the middle: 490, 410, 300 × 20 |
+| `twin` | 290, 560, 700 × 60 | two, one on each side: 340, 400 and 720, 400, both 220 × 20 |
+
+What depends on the arena: the platforms sent in the SNAPSHOT, the spawn points (the stage is split in 4 columns, one per slot, and characters drop from y = 300), and where rocks and items fall (anywhere above the stage). The knock-out box is the same for every arena.
+
+The client needs nothing: it draws the PLATFORM entities of the SNAPSHOT.
+
+To add an arena, add its platforms and a line to `ARENAS` in `arenas.hpp`: the rules file accepts its name at once. Keep the top of each platform less than 200 px above the top of the stage: a jump goes about 200 px high with the default gravity.
 
 ## Modes
 
@@ -70,6 +87,17 @@ What the server does after a KO:
 - `timer` mode, during FIGHTING: one fall more for the player, one KO for the last player who hit them, and the life is given back. Characters have 1 life in this mode, only so `ko_system` has one to take. The SNAPSHOT still sends 0.
 - Outside FIGHTING (WAITING, MATCH_OVER): the fall is free, the life is given back.
 - In every case, an attack in progress is cancelled and the last hitter is forgotten.
+
+## Charged attack
+
+The melee attack starts when ATTACK is released, not when it is pressed ([HandleAttack.cpp](../../src/server/smash/HandleAttack.cpp), [HandleWorld.cpp](../../src/server/smash/HandleWorld.cpp)):
+
+- Pressing ATTACK from IDLE starts a charge. While it charges, the character does not run, jump or turn around. The SNAPSHOT still sends IDLE (or RUN while it slows down).
+- Released before 0.5 s (`CHARGE_TIME`): the normal attack, 8 % (`ATTACK_DAMAGE`), state ATTACK for 0.25 s.
+- Released after 0.5 s: the charged attack, twice the damage (`CHARGED_DAMAGE_SCALE`, so 16 %), same hitbox. The SNAPSHOT sends the state SPECIAL for 0.4 s (`CHARGED_ATTACK_DURATION`), so the client plays the special animation. The knockback is stronger because it grows with the damage of the target.
+- Held 1.5 s (`CHARGE_MAX`): the charged attack goes off by itself. Holding the button longer does nothing until it is pressed again.
+- Being hit, starting a shield, a KO or the end of the fight cancels the charge: nothing goes off.
+- Holding a bomb, ATTACK still throws it at once, with no charge.
 
 ## Shield
 
