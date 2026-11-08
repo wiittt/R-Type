@@ -49,6 +49,7 @@ void SmashServer::endAttack(Player &player)
 
 // After the systems: attacks hit what hit_report_system found, then ATTACK, SPECIAL_ATTACK and HIT run out.
 // SHIELD has no timer: it lasts while the button is held (updateShield).
+// dt is registry::dt(): 0 during a hitstop, so the timers wait too.
 void SmashServer::updateCombat(float dt)
 {
     auto &states = _registry.get_components<component::state>();
@@ -114,4 +115,5 @@ void SmashServer::hitPlayer(Player &victim, const component::hit_box &box, bool 
     endAttack(victim); // a hit cancels the victim's own attack
     _registry.get_components<component::state>()[victim.entity]->current = component::player_state::HIT;
     victim.stateTimer = HITSTUN;
+    _registry.freeze(std::min(HITSTOP_BASE + HITSTOP_PER_DAMAGE * box.base_damage, HITSTOP_MAX));
 }

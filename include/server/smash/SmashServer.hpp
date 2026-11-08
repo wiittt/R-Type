@@ -51,6 +51,13 @@ class SmashServer {
         static constexpr vec2 KNOCKBACK_DIR{0.8F, -0.6F}; // up and away, for an attacker facing right
         static constexpr float HITSTUN = 0.3F;            // s without control after being hit
 
+        // Hitstop: the whole room freezes for a moment (registry::freeze) so a hit is felt
+        static constexpr float HITSTOP_BASE = 0.03F;      // s for any hit
+        static constexpr float HITSTOP_PER_DAMAGE = 0.004F; // s more per % of the hit (8 % gives about 0.06 s)
+        static constexpr float HITSTOP_MAX = 0.12F;       // s, for the strongest hits (bombs)
+        static constexpr float KO_HITSTOP = 0.15F;        // s on a KO during the fight
+        static constexpr float LAST_KO_HITSTOP = 0.3F;    // s when the player has no life left
+
         static constexpr float CHARGE_TIME = 0.5F;
         static constexpr float CHARGE_MAX = 1.5F;
         static constexpr float CHARGED_DAMAGE_SCALE = 2.F;

@@ -109,6 +109,20 @@ Holding SHIELD on the ground puts the character in the SHIELD state ([HandleShie
 - It only starts from IDLE on the ground: not in the air, not during an attack or a hitstun. It ends as soon as the button is released.
 - The SNAPSHOT sends the state SHIELD. There is no time limit.
 
+## Hitstop
+
+When a hit lands, the whole room freezes for a moment, so the hit is felt ([registry::freeze](../Engine/Physics.md#hitstop-freeze)). Nothing moves, falls or counts down. The client needs no code: it receives the same positions while the freeze lasts.
+
+| Event | Freeze | Where |
+| --- | --- | --- |
+| A hit (melee, projectile, rock, bomb) | 0.03 s + 0.004 s per % of the hit, 0.12 s at most: 0.05 s for a projectile, about 0.06 s for an attack, about 0.09 s for a charged attack | `hitPlayer` in [HandleAttack.cpp](../../src/server/smash/HandleAttack.cpp) |
+| A KO during FIGHTING | 0.15 s (`KO_HITSTOP`) | `onKnockOut` in [HandleMatch.cpp](../../src/server/smash/HandleMatch.cpp) |
+| The last life of a player (`lives` mode) | 0.3 s (`LAST_KO_HITSTOP`) | same |
+
+- A hit blocked by a shield does not freeze the game.
+- The server timers (attack, hitstun, charge, rocks, items, match timer) use `registry::dt()`, which is 0 during the freeze: they wait too. The inputs are still read, so a button pressed during the freeze is not lost.
+- The values are in [SmashServer.hpp](../../include/server/smash/SmashServer.hpp) (`HITSTOP_*`).
+
 ## Match flow
 
 ```
