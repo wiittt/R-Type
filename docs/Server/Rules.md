@@ -115,11 +115,11 @@ When a hit lands, the whole room freezes for a moment, so the hit is felt ([regi
 
 | Event | Freeze | Where |
 | --- | --- | --- |
-| A hit (melee, projectile, rock, bomb) | 0.03 s + 0.004 s per % of the hit, 0.12 s at most: 0.05 s for a projectile, about 0.06 s for an attack, about 0.09 s for a charged attack | `hitPlayer` in [HandleAttack.cpp](../../src/server/smash/HandleAttack.cpp) |
+| A hit (melee, rock, bomb) | 0.03 s + 0.004 s per % of the hit, 0.12 s at most: about 0.06 s for an attack, about 0.09 s for a charged attack, 0.07 s for a rock | `hitPlayer` in [HandleAttack.cpp](../../src/server/smash/HandleAttack.cpp) |
 | A KO during FIGHTING | 0.15 s (`KO_HITSTOP`) | `onKnockOut` in [HandleMatch.cpp](../../src/server/smash/HandleMatch.cpp) |
 | The last life of a player (`lives` mode) | 0.3 s (`LAST_KO_HITSTOP`) | same |
 
-- A hit blocked by a shield does not freeze the game.
+- A projectile (special attack) does not freeze the game, nor does a hit blocked by a shield.
 - The server timers (attack, hitstun, charge, rocks, items, match timer) use `registry::dt()`, which is 0 during the freeze: they wait too. The inputs are still read, so a button pressed during the freeze is not lost.
 - The values are in [SmashServer.hpp](../../include/server/smash/SmashServer.hpp) (`HITSTOP_*`).
 
