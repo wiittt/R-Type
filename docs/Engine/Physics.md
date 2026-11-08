@@ -45,10 +45,9 @@ Systems 6 to 13 belong to the engine (`register_engine_systems`); the others to 
 | 10 | `position_system` | `velocity` | `position` (only entities **without** `collider`) |
 | 11 | `hit_report_system` | `position`, `hit_box`, `collider`, `owner` | `touches` |
 | 12 | `lifetime_system` | `lifetime` | destroys the entity at zero (deferred) |
-| 13 | `charge_system` | `charge` | `charge.time` (grows while `held`) |
-| 14 | `ko_system` | `collider`, `lives`, `spawn_point`, `arena_bounds` | `lives`, respawn, `eliminated` |
-| 15 | `pickup_system` | `item`, `collider`, `lives` | `damage`, `boost`, `held_item`, destroys the item |
-| 16 | `bomb_system` | `bomb`, `collider`, `lives` | bounce, explosion log, destroys the bomb |
+| 13 | `ko_system` | `collider`, `lives`, `spawn_point`, `arena_bounds` | `lives`, respawn, `eliminated` |
+| 14 | `pickup_system` | `item`, `collider`, `lives` | `damage`, `boost`, `held_item`, destroys the item |
+| 15 | `bomb_system` | `bomb`, `collider`, `lives` | bounce, explosion log, destroys the bomb |
 
 ## Which components make an entity
 
@@ -90,15 +89,6 @@ Holding "down" on the ground gives the entity a `drop_through` of 0.2 s: it igno
 Usage: call `freeze` when a hit connects (about 0.05 s, longer for a strong hit or a KO). The server sends unchanged positions, so the client shows the freeze with no extra code.
 
 Game timers (attack duration, hitstun, rocks, items) must use `registry::dt()` and not the raw tick `dt`, or they keep running during the freeze.
-
-## Charged attack
-
-`component::charge { held, time, max_time }`. `charge_system` adds `dt` to `time` while `held` (capped at `max_time`). It never resets: the game reads the ratio, then sets `time = 0`.
-
-- `charge_ratio(charge)`: 0 (nothing) to 1 (full).
-- `charged_hit_box(base, ratio, scaling)`: returns a copy of `base` with damage, knockback (`base_knockback` and `knockback_scale`) and size multiplied. `charge_scaling` gives the multiplier at full charge (defaults: damage x2, knockback x1.8, size x1.3), interpolated linearly with `ratio`. `ratio = 0` returns `base` unchanged. The edge of the box close to the character stays in place when it grows.
-
-Typical flow (server): `held = attack button`; on release, `ratio = charge_ratio(c)`, `c.time = 0`, spawn the `hit_box` with `charged_hit_box(base, ratio)`.
 
 ## KO
 

@@ -43,7 +43,7 @@ Build only what you need: `cmake -DBUILD_CLIENT=OFF ..` builds the server withou
 
 | Where | Components |
 | ------- | ------------ |
-| `engine/components/components.hpp` | `position`, `velocity`, `gravity_scale`, `grounded`, `collider`, `solid`, `one_way`, `drop_through`, `hit_box`, `owner`, `touches`, `lifetime`, `charge` |
+| `engine/components/components.hpp` | `position`, `velocity`, `gravity_scale`, `grounded`, `collider`, `solid`, `one_way`, `drop_through`, `hit_box`, `owner`, `touches`, `lifetime` |
 | `engine/render/render_components.hpp` | `sprite`, `previous_position` |
 | `components/components.hpp` (game) | `state`, `lives`, `damage`, `arena_bounds`, `input_actions`, `move_stats`, `jump_state` |
 
@@ -55,7 +55,7 @@ Build only what you need: `cmake -DBUILD_CLIENT=OFF ..` builds the server withou
 | ---------- | ------- | ------ |
 | `register_engine_components` | engine | registers the generic components |
 | `register_snapshot_system` | engine | `position` -> `previous_position`, once per tick |
-| `register_engine_systems` | engine | gravity, collisions, position, hit report, lifetime, charge |
+| `register_engine_systems` | engine | gravity, collisions, position, hit report, lifetime |
 | `register_components` | game | engine components + game components |
 | `register_physics_systems` | game | snapshot, **input**, **drop input**, then the engine systems |
 
@@ -71,7 +71,6 @@ Systems run in the order they are added. The order of `register_physics_systems`
 8. position (entities without a collider)
 9. hit report
 10. lifetime
-11. charge
 
 Game systems (combat, rocks, rounds) are added **after** `register_physics_systems`.
 

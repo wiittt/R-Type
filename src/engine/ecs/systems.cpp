@@ -193,40 +193,6 @@ void hit_report_system(registry & /*reg*/,
     }
 }
 
-void charge_system(registry &reg, sparse_array<component::charge> &charges)
-{
-    for (auto &&[charge] : zipper(charges)) {
-        if (charge.held) {
-            charge.time = std::min(charge.max_time, charge.time + reg.dt());
-        }
-    }
-}
-
-auto charge_ratio(component::charge const &charge) -> float
-{
-    if (charge.max_time <= 0.F) {
-        return 1.F;
-    }
-    return std::clamp(charge.time / charge.max_time, 0.F, 1.F);
-}
-
-auto charged_hit_box(component::hit_box const &base, float ratio, charge_scaling const &scaling) -> component::hit_box
-{
-    auto const lerp = [ratio](float full) { return 1.F + ((full - 1.F) * std::clamp(ratio, 0.F, 1.F)); };
-    auto box = base;
-    float const size_mult = lerp(scaling.size_mult);
-
-    box.size = base.size * size_mult;
-    //? Offset négatif = devant à gauche : le bord proche du joueur ne bouge pas
-    if (base.offset.x < 0.F) {
-        box.offset.x = base.offset.x - (box.size.x - base.size.x);
-    }
-    box.base_damage = base.base_damage * lerp(scaling.damage_mult);
-    box.base_knockback = base.base_knockback * lerp(scaling.knockback_mult);
-    box.knockback_scale = base.knockback_scale * lerp(scaling.knockback_mult);
-    return box;
-}
-
 void snapshot_system(registry & /*reg*/,
     sparse_array<component::position> const &positions,
     sparse_array<component::previous_position> &previous_positions)
@@ -253,7 +219,6 @@ void register_engine_components(registry &reg)
     reg.register_component<component::owner>();
     reg.register_component<component::touches>();
     reg.register_component<component::lifetime>();
-    reg.register_component<component::charge>();
 }
 
 void register_snapshot_system(registry &reg)
@@ -276,5 +241,4 @@ void register_engine_systems(registry &reg)
         reg.add_system<component::position, component::hit_box, component::collider,
         component::owner, component::touches>(hit_report_system);
     reg.add_system<component::lifetime>(lifetime_system);
-    reg.add_system<component::charge>(charge_system);
 }

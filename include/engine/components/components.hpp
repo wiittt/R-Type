@@ -48,10 +48,6 @@
         //? porte une hit_box. Contient les ids des entités (avec collider) touchées.
         struct touches       { std::vector<std::size_t> victims; };
         struct lifetime      { float live_time = 0.F; }; // s restantes avant destruction
-
-        //? Charge d'une action (attaque chargée) : 'time' monte tant que 'held', plafonné à
-        //? 'max_time'. Le jeu met 'held' et remet 'time' à 0 après avoir lu le ratio.
-        struct charge        { bool held = false; float time = 0.F; float max_time = 1.F; };
     }
 
 #endif /* !ENGINE_COMPONENTS_HPP_ */

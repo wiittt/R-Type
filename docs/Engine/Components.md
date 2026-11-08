@@ -51,7 +51,6 @@ Shared by the engine, the server and the client. No SFML types. Namespace `compo
 | `owner` | `std::size_t id` | Entity that owns this one (e.g. who fired the projectile) |
 | `touches` | `std::vector<std::size_t> victims` | Rewritten every tick by `hit_report_system` (see `Physics.md`) |
 | `lifetime` | `float live_time` | Seconds before the entity is destroyed |
-| `charge` | `bool held`, `float time`, `float max_time` (default 1) | Charge of an action. `time` grows while `held` (`charge_system`); the game resets it. See `Physics.md` |
 | `state` | `player_state current` | Current action |
 | `lives` | `int count` (default 3) | Remaining lives |
 | `damage` | `float percentage` | Accumulated damage in % |
