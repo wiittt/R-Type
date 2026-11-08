@@ -1,6 +1,6 @@
 /*
 ** EPITECH PROJECT, 2026
-** G-ING-500-PAR-5-1-rtype-11
+** delivery
 ** File description:
 ** client
 */
@@ -11,6 +11,7 @@
 #include <SFML/Graphics.hpp>
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
 #include <iostream>
 #include <optional>
 #include <stdexcept>
@@ -37,6 +38,12 @@ constexpr float LEFT_MESSAGE_TIME = 3.f;
 // shield: blue tint of the skin, and color of the rectangle without sprites
 const sf::Color SHIELD_TINT(110, 170, 255);
 const sf::Color SHIELD_COLOR(0, 120, 255);
+
+// textures of the arena objects, from the asset table of the config
+// an object without texture is drawn as a rectangle
+struct WorldTextures {
+    std::optional<sf::Texture> rock;
+};
 
 // one color per slot (4 players max)
 const sf::Color SLOT_COLORS[4] = {
@@ -223,10 +230,27 @@ void drawPlayerName(sf::RenderWindow &window, Hud &hud, const EntityInfo &entity
         {entity.x + entity.width / 2.f, entity.y - 34.f});
 }
 
-void drawEntity(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const EntityInfo &entity,
-    uint8_t mySlot, std::size_t mySkin, bool colorblind)
+// a texture stretched on the rectangle of an entity
+void drawTextured(sf::RenderWindow &window, const sf::Texture &texture, const EntityInfo &entity)
+{
+    sf::Sprite sprite(texture);
+    sf::Vector2f size(texture.getSize());
+
+    sprite.setPosition({entity.x, entity.y});
+    sprite.setScale({entity.width / size.x, entity.height / size.y});
+    window.draw(sprite);
+}
+
+void drawEntity(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const WorldTextures &textures,
+    const EntityInfo &entity, uint8_t mySlot, std::size_t mySkin, bool colorblind)
 {
     bool isPlayer = entity.type == EntityType::PLAYER;
+
+    // rocks: the falling danger of the stage, with its texture when the config has one
+    if (entity.type == EntityType::ROCK && textures.rock) {
+        drawTextured(window, *textures.rock, entity);
+        return;
+    }
 
     // skins: our character has the chosen skin, the others the first one
     // until the server sends the skin of each player
@@ -266,18 +290,18 @@ void drawEntity(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const En
         drawPlayerName(window, hud, entity, colorblind);
 }
 
-// the game itself: platforms, players, projectiles
-void drawEntities(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const Snapshot &snapshot,
-    uint8_t mySlot, std::size_t mySkin, bool colorblind)
+// the game itself: platforms, players, projectiles, rocks
+void drawEntities(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const WorldTextures &textures,
+    const Snapshot &snapshot, uint8_t mySlot, std::size_t mySkin, bool colorblind)
 {
     // platforms first so the players are drawn on top of them
     for (const EntityInfo &entity : snapshot.entities) {
         if (entity.type == EntityType::PLATFORM)
-            drawEntity(window, hud, skins, entity, mySlot, mySkin, colorblind);
+            drawEntity(window, hud, skins, textures, entity, mySlot, mySkin, colorblind);
     }
     for (const EntityInfo &entity : snapshot.entities) {
         if (entity.type != EntityType::PLATFORM)
-            drawEntity(window, hud, skins, entity, mySlot, mySkin, colorblind);
+            drawEntity(window, hud, skins, textures, entity, mySlot, mySkin, colorblind);
     }
 }
 
@@ -374,6 +398,24 @@ void loadSkins(SkinSprites &skins, const engine::asset_table &assets)
     }
 }
 
+// one texture of the asset table, nothing if its name or its file is missing
+std::optional<sf::Texture> loadTexture(const engine::asset_table &assets, const std::string &name)
+{
+    const engine::asset_entry *entry = assets.find(assets.id_of(name));
+    sf::Texture texture;
+
+    if (entry == nullptr) {
+        std::cerr << "No asset " << name << " in " << CONFIG_PATH << ", a rectangle is used" << std::endl;
+        return std::nullopt;
+    }
+    // a missing file is checked first, so SFML prints no error
+    if (!std::filesystem::exists(entry->path) || !texture.loadFromFile(entry->path)) {
+        std::cerr << "Cannot load " << entry->path << ", a rectangle is used" << std::endl;
+        return std::nullopt;
+    }
+    return texture;
+}
+
 // port given on the command line: false if it is not a number between 1 and 65535
 bool parsePort(const std::string &text, unsigned short &port)
 {
@@ -429,6 +471,10 @@ int main(int ac, char **av)
     // skins: the animations of every character, a rectangle for the ones that are missing
     SkinSprites skins;
     loadSkins(skins, config.assets);
+
+    // rocks: the textures of the arena objects, rectangles for the ones that are missing
+    WorldTextures worldTextures;
+    worldTextures.rock = loadTexture(config.assets, "rock");
 
     // sound: the missing files are just not played
     Audio audio;
@@ -570,7 +616,7 @@ int main(int ac, char **av)
         // the game with its own view
         if (connection == ConnectionState::CONNECTED && snapshot) {
             window.setView(gameView(window.getSize()));
-            drawEntities(window, hud, skins, *snapshot, mySlot, selector.getSelected(), colorblind);
+            drawEntities(window, hud, skins, worldTextures, *snapshot, mySlot, selector.getSelected(), colorblind);
         }
 
         // then the HUD over it, with the view of the whole window
