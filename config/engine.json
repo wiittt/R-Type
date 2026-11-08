@@ -1,10 +1,20 @@
 {
     "physics": { "gravity": 2000 },
     "camera": { "margin": 150, "follow_speed": 6 },
-    "input_bindings": {},
+    "input_bindings": { "left": "Left", "right": "Right", "jump": "Up", "down": "Down", "attack": "W", "special": "X", "shield": "C" },
     "assets": {
         "textures": [
-            { "name": "bababoy", "id": 1, "path": "assets/sprites/bababoy.png" }
+            { "name": "bababoy", "id": 1, "path": "assets/sprites/bababoy.png" },
+            { "name": "skin_knight", "id": 2, "path": "assets/sprites/perso_1" },
+            { "name": "skin_fighter", "id": 3, "path": "assets/sprites/perso_2" },
+            { "name": "skin_warrior", "id": 4, "path": "assets/sprites/perso_3" },
+            { "name": "skin_rogue", "id": 5, "path": "assets/sprites/perso_4" },
+            { "name": "rock", "id": 6, "path": "assets/sprites/rock.png" },
+            { "name": "bg_sky", "id": 7, "path": "assets/sprites/background/sky.png" },
+            { "name": "bg_stars", "id": 8, "path": "assets/sprites/background/stars.png" },
+            { "name": "bg_mountains_far", "id": 9, "path": "assets/sprites/background/mountains_far.png" },
+            { "name": "bg_clouds", "id": 10, "path": "assets/sprites/background/clouds.png" },
+            { "name": "bg_mountains_near", "id": 11, "path": "assets/sprites/background/mountains_near.png" }
         ]
     }
 }

@@ -9,7 +9,9 @@
 
 #include <SFML/Graphics.hpp>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include "client/Hud.hpp"
 #include "client/client.hpp"
@@ -27,7 +29,7 @@ inline constexpr std::size_t MUSIC_LINE = KEY_COUNT + 1;
 inline constexpr std::size_t EFFECTS_LINE = KEY_COUNT + 2;
 inline constexpr std::size_t MENU_LINES = KEY_COUNT + 3;
 
-// sound: volumes from 0 to 100, changed 10 by 10
+// sound: volumes from 0 to 100
 inline constexpr int VOLUME_STEP = 10;
 inline constexpr int DEFAULT_MUSIC_VOLUME = 50;
 inline constexpr int DEFAULT_EFFECTS_VOLUME = 70;
@@ -39,25 +41,28 @@ struct KeyBinding {
     uint8_t button;
 };
 
-// keys and options of the player and the menu to change them
+// keys of the player and the menu to change them
 // the same menu is used for the pause and for the settings at launch
 class Controls {
 public:
     Controls();
 
+    // config: the keys of config/engine.json ("left" -> "Q") replace the default ones
+    void applyBindings(const std::map<std::string, std::string> &keys);
+
     // one bit per action whose key is held down
     uint8_t readKeyboard() const;
 
-    // a key pressed in the menu: move, set a key, switch an option or change a volume
+    // a key pressed in the menu: move, choose, set a key or change an option
     void handleKey(sf::Keyboard::Key key);
 
     // true while the menu waits for the new key of an action
     bool isWaitingForKey() const;
 
-    // true when the colors for colorblind players are chosen
+    // colorblind: true when the option is on
     bool isColorblind() const;
 
-    // sound: volumes from 0 to 100
+    // sound: volumes chosen in the menu, from 0 to 100
     int getMusicVolume() const;
     int getEffectsVolume() const;
 
@@ -65,10 +70,10 @@ public:
     void draw(sf::RenderWindow &window, const Hud &hud, const std::string &title) const;
 
 private:
-    // add step to the volume of the selected line, between 0 and 100
+    // sound: Left and Right on a volume line
     void changeVolume(int step);
 
-    // one line of the menu: its name on the left, its value on the right
+    // one line of the menu: the name on the left, the value on the right
     void drawLine(sf::RenderWindow &window, const Hud &hud, std::size_t line,
         const std::string &name, const std::string &value) const;
 
