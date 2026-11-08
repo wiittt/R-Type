@@ -171,7 +171,9 @@ milestones tagged. On every push and pull request to `dev` and `main`, the CI (G
 
 ## Authors
 
-- Alaric Fiou: Engine
-- Gabriel Witkiewicz: Server
-- Robin Wipff: Server
-- Romain Bourreau: Client
+## Équipe
+
+- **Alaric Fiou** (Engine) : <alaric.fiou@epitech.eu>
+- **Gabriel Witkiewicz** (Server) : <gabriel.witkiewicz@epitech.eu>
+- **Robin Wipff** (Server) : <robin.wipff@epitech.eu>
+- **Romain Bourreau** (Client) : <romain.bourreau@epitech.eu>
