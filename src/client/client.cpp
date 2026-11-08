@@ -10,6 +10,8 @@
 
 #include <SFML/Graphics.hpp>
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
@@ -39,9 +41,31 @@ constexpr float LEFT_MESSAGE_TIME = 3.f;
 const sf::Color SHIELD_TINT(110, 170, 255);
 const sf::Color SHIELD_COLOR(0, 120, 255);
 
-// textures of the arena objects, from the asset table of the config
-// an object without texture is drawn as a rectangle
+// background: one layer of the scenery and how fast it scrolls to the left, in px/s
+// the far layers are slower than the near ones, so the scenery seems to have depth (parallax)
+struct LayerInfo {
+    const char *asset;
+    float speed;
+};
+
+// from the back to the front, every name is in the asset table of config/engine.json
+inline constexpr std::array<LayerInfo, 5> BACKGROUND_LAYERS = {{
+    {"bg_sky", 0.f},
+    {"bg_stars", 4.f},
+    {"bg_mountains_far", 10.f},
+    {"bg_clouds", 18.f},
+    {"bg_mountains_near", 28.f},
+}};
+
+struct BackgroundLayer {
+    sf::Texture texture;
+    float speed;
+};
+
+// textures of the arena, from the asset table of the config
+// a missing layer is skipped, an object without texture is drawn as a rectangle
 struct WorldTextures {
+    std::vector<BackgroundLayer> background;
     std::optional<sf::Texture> rock;
 };
 
@@ -290,6 +314,21 @@ void drawEntity(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const Wo
         drawPlayerName(window, hud, entity, colorblind);
 }
 
+// background: every layer scrolls with the time, not with the frames, so the speed is the same on every computer
+// the textures are repeated: when a layer goes out on the left it comes back on the right
+void drawBackground(sf::RenderWindow &window, const WorldTextures &textures, float seconds)
+{
+    for (const BackgroundLayer &layer : textures.background) {
+        sf::Vector2u size = layer.texture.getSize();
+        sf::Sprite sprite(layer.texture);
+        int offset = static_cast<int>(std::fmod(seconds * layer.speed, static_cast<float>(size.x)));
+
+        sprite.setTextureRect(sf::IntRect({offset, 0}, {static_cast<int>(size.x), static_cast<int>(size.y)}));
+        sprite.setScale({static_cast<float>(WIDTH) / size.x, static_cast<float>(HEIGHT) / size.y});
+        window.draw(sprite);
+    }
+}
+
 // the game itself: platforms, players, projectiles, rocks
 void drawEntities(sf::RenderWindow &window, Hud &hud, SkinSprites &skins, const WorldTextures &textures,
     const Snapshot &snapshot, uint8_t mySlot, std::size_t mySkin, bool colorblind)
@@ -416,6 +455,19 @@ std::optional<sf::Texture> loadTexture(const engine::asset_table &assets, const 
     return texture;
 }
 
+// background: the layers found in the asset table, repeated so they can scroll forever
+void loadBackground(WorldTextures &textures, const engine::asset_table &assets)
+{
+    for (const LayerInfo &info : BACKGROUND_LAYERS) {
+        std::optional<sf::Texture> texture = loadTexture(assets, info.asset);
+
+        if (!texture)
+            continue;
+        texture->setRepeated(true);
+        textures.background.push_back({std::move(*texture), info.speed});
+    }
+}
+
 // port given on the command line: false if it is not a number between 1 and 65535
 bool parsePort(const std::string &text, unsigned short &port)
 {
@@ -475,6 +527,10 @@ int main(int ac, char **av)
     // rocks: the textures of the arena objects, rectangles for the ones that are missing
     WorldTextures worldTextures;
     worldTextures.rock = loadTexture(config.assets, "rock");
+
+    // background: the animated scenery, behind every screen
+    loadBackground(worldTextures, config.assets);
+    sf::Clock backgroundClock;
 
     // sound: the missing files are just not played
     Audio audio;
@@ -613,9 +669,10 @@ int main(int ac, char **av)
 
         window.clear(sf::Color(20, 20, 40));
 
-        // the game with its own view
+        // the animated background and the game, with the game view
+        window.setView(gameView(window.getSize()));
+        drawBackground(window, worldTextures, backgroundClock.getElapsedTime().asSeconds());
         if (connection == ConnectionState::CONNECTED && snapshot) {
-            window.setView(gameView(window.getSize()));
             drawEntities(window, hud, skins, worldTextures, *snapshot, mySlot, selector.getSelected(), colorblind);
         }
 
