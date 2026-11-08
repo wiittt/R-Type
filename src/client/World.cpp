@@ -44,13 +44,17 @@ void World::setRockTexture(std::uint32_t id, const sf::Texture &texture)
     _textures[id] = &texture;
 }
 
-// skins: our character has the chosen skin, the others the first one
-// until the server sends the skin of each player
-std::size_t World::skinOf(const EntityInfo &info, uint8_t mySlot, std::size_t mySkin) const
+// skins: every player has the skin the server sends for his slot
+// ours is the one chosen on the selection screen, so it is right even before the server got it
+std::size_t World::skinOf(const EntityInfo &info, const std::unordered_map<uint8_t, std::size_t> &skins,
+    uint8_t mySlot, std::size_t mySkin) const
 {
     if (info.slot == mySlot)
         return mySkin;
-    return 0;
+    auto found = skins.find(info.slot);
+    if (found == skins.end())
+        return 0;
+    return found->second;
 }
 
 // top-left corner of what is drawn: the animation for a player, else the hitbox itself
@@ -66,6 +70,16 @@ vec2 World::drawPosition(const EntityInfo &info, const SkinSprites &skins, std::
 void World::applySnapshot(const Snapshot &snapshot, const SkinSprites &skins, uint8_t mySlot, std::size_t mySkin)
 {
     std::unordered_map<std::uint32_t, Tracked> next;
+    std::unordered_map<uint8_t, std::size_t> playerSkins;
+
+    // skins: the skin of each slot, a skin the client does not know is the first one
+    for (const PlayerInfo &player : snapshot.players) {
+        std::size_t skin = player.skin;
+
+        if (skin >= SKIN_COUNT)
+            skin = 0;
+        playerSkins[player.slot] = skin;
+    }
 
     for (const EntityInfo &info : snapshot.entities) {
         auto found = _entities.find(info.id);
@@ -99,7 +113,7 @@ void World::applySnapshot(const Snapshot &snapshot, const SkinSprites &skins, ui
         tracked.previousHitbox = oldHitbox;
 
         tracked.info = info;
-        tracked.skin = skinOf(info, mySlot, mySkin);
+        tracked.skin = skinOf(info, playerSkins, mySlot, mySkin);
         position.p = drawPosition(info, skins, tracked.skin);
         next[info.id] = tracked;
     }

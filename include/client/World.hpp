@@ -60,7 +60,8 @@ private:
         bool smooth = false;     // false right after a spawn or a teleport
     };
 
-    std::size_t skinOf(const EntityInfo &info, uint8_t mySlot, std::size_t mySkin) const;
+    std::size_t skinOf(const EntityInfo &info, const std::unordered_map<uint8_t, std::size_t> &skins,
+        uint8_t mySlot, std::size_t mySkin) const;
     vec2 drawPosition(const EntityInfo &info, const SkinSprites &skins, std::size_t skin) const;
     void fillSprite(const Tracked &tracked, const SkinSprites &skins, bool colorblind);
     void drawItems(sf::RenderWindow &window);
