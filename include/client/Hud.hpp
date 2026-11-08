@@ -21,6 +21,9 @@ inline constexpr float CARD_PADDING = 12.f;
 inline constexpr float LIFE_SIZE = 14.f;
 inline constexpr float LIFE_GAP = 6.f;
 
+// items: the icon of the item a player holds, at the top right of his card
+inline constexpr float HELD_ITEM_SIZE = 28.f;
+
 // match timer under the player cards, and the big 3, 2, 1 before the fight
 inline constexpr unsigned int TIMER_TEXT_SIZE = 36;
 inline constexpr float TIMER_MARGIN_TOP = 40.f;
@@ -33,6 +36,7 @@ struct PlayerHudInfo {
     int percent = 0;
     int lives = 0;
     sf::Color color = sf::Color::White;
+    const sf::Texture *heldItem = nullptr;  // items: the item he holds (a bomb), nullptr if none
 };
 
 class Hud {

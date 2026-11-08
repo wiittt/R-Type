@@ -14,7 +14,11 @@
             { "name": "bg_stars", "id": 8, "path": "assets/sprites/background/stars.png" },
             { "name": "bg_mountains_far", "id": 9, "path": "assets/sprites/background/mountains_far.png" },
             { "name": "bg_clouds", "id": 10, "path": "assets/sprites/background/clouds.png" },
-            { "name": "bg_mountains_near", "id": 11, "path": "assets/sprites/background/mountains_near.png" }
+            { "name": "bg_mountains_near", "id": 11, "path": "assets/sprites/background/mountains_near.png" },
+            { "name": "heal_texture", "id": 12, "path": "assets/sprites/items/heal.png" },
+            { "name": "speed_texture", "id": 13, "path": "assets/sprites/items/speed.png" },
+            { "name": "jump_texture", "id": 14, "path": "assets/sprites/items/jump.png" },
+            { "name": "bomb", "id": 15, "path": "assets/sprites/items/bomb.png" }
         ]
     }
 }
